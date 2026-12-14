@@ -1,0 +1,236 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:vm="using:Corvida.ViewModels"
+             xmlns:services="using:Corvida.Services"
+             xmlns:conv="using:Corvida.Converters"
+             xmlns:controls="using:Corvida.Controls"
+             x:Class="Corvida.Views.Dialogs.RackaAgentBuilderDialog"
+             x:DataType="vm:RackaAgentBuilderViewModel"
+             Width="1100" Height="640">
+
+    <DockPanel x:Name="Root" Margin="16">
+        <!-- Own button row for the browser overlay; a dialog window draws its own and hides this one. -->
+        <StackPanel x:Name="ButtonRow" DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right"
+                    Spacing="8" Margin="0 12 0 0">
+            <Button Content="Cancel" Click="Cancel_Click" Classes="Basic" />
+            <Button Content="{Binding ConfirmText}" Click="Ok_Click" Classes="accent" />
+        </StackPanel>
+
+        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="0 12 0 0">
+            <CheckBox Content="Start the agent after saving" IsChecked="{Binding StartAfterSave}" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <ProgressBar IsIndeterminate="True" Width="80" IsVisible="{Binding IsBusy}" />
+                <TextBlock Text="{Binding ErrorMessage}" Foreground="#F03E3E" TextWrapping="Wrap" MaxWidth="560"
+                           IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+        </Grid>
+
+        <Grid ColumnDefinitions="460,*" ColumnSpacing="16">
+            <TabControl x:Name="Tabs" Grid.Column="0" Padding="0 8 0 0">
+                <!-- Who the agent is -->
+                <TabItem Header="Personality">
+                    <ScrollViewer Padding="0 0 12 0">
+                        <StackPanel Spacing="14">
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="Name" FontWeight="Medium" />
+                                    <TextBox Text="{Binding Name}" PlaceholderText="e.g. Dolly" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="Color" FontWeight="Medium" />
+                                    <ItemsControl ItemsSource="{x:Static vm:RackaAgentBuilderViewModel.ColorPalette}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <Button Command="{Binding $parent[ItemsControl].((vm:RackaAgentBuilderViewModel)DataContext).SelectColorCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        Background="{Binding Converter={x:Static conv:HexColorToBrushConverter.Instance}}"
+                                                        Width="20" Height="20" Margin="2" Padding="0" CornerRadius="10" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Grid>
+
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Description" FontWeight="Medium" />
+                                <TextBox Text="{Binding Description}" PlaceholderText="What this agent is good at, in one line" />
+                                <TextBlock Text="The other members see this line when they decide whom to hand a task to."
+                                           FontSize="11" Opacity="0.6" TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Start from a role" FontWeight="Medium" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <ComboBox ItemsSource="{Binding Templates}" SelectedItem="{Binding SelectedTemplate}" HorizontalAlignment="Stretch">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="services:SoulTemplate">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Name}" />
+                                                    <TextBlock Text="{Binding Description}" FontSize="11" Opacity="0.6" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <Button Grid.Column="1" Command="{Binding ApplyTemplateCommand}" Classes="Basic"
+                                            ToolTip.Tip="Replace the personality fields below with this role's">
+                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                            <materialIcons:MaterialIcon Kind="AutoFix" Width="16" Height="16" />
+                                            <TextBlock Text="Apply" />
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+                            </StackPanel>
+
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Role" FontWeight="Medium" />
+                                <TextBox Text="{Binding Role}" PlaceholderText="the team's code reviewer" />
+                                <TextBlock Text="Completes “You are {name}, …”." FontSize="11" Opacity="0.6" />
+                            </StackPanel>
+
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Mission" FontWeight="Medium" />
+                                <TextBox Text="{Binding Mission}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56"
+                                         PlaceholderText="What the agent is there for, in a sentence or two" />
+                            </StackPanel>
+
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="Traits" FontWeight="Medium" />
+                                <ItemsControl ItemsSource="{Binding Traits}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:TraitOptionViewModel">
+                                            <ToggleButton Content="{Binding Label}" IsChecked="{Binding IsChecked}"
+                                                          ToolTip.Tip="{Binding Sentence}" Margin="0 0 6 6" CornerRadius="12" Padding="10 3" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBox Text="{Binding ExtraTraitsText}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="40"
+                                         PlaceholderText="More traits, one sentence per line" />
+                            </StackPanel>
+
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="Style" FontWeight="Medium" />
+                                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="Tone" FontSize="12" Opacity="0.7" />
+                                        <ComboBox ItemsSource="{Binding Tones}" SelectedItem="{Binding SelectedTone}" HorizontalAlignment="Stretch" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Text="Length" FontSize="12" Opacity="0.7" />
+                                        <ComboBox ItemsSource="{Binding Verbosities}" SelectedItem="{Binding SelectedVerbosity}" HorizontalAlignment="Stretch" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Spacing="2">
+                                        <TextBlock Text="Replies in" FontSize="12" Opacity="0.7" />
+                                        <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}" HorizontalAlignment="Stretch" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBox Text="{Binding ExtraStyleText}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="40"
+                                         PlaceholderText="More style rules, one per line" />
+                            </StackPanel>
+
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Expertise" FontWeight="Medium" />
+                                <TextBox Text="{Binding ExpertiseText}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56"
+                                         PlaceholderText="One area per line" />
+                            </StackPanel>
+
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="How it works" FontWeight="Medium" />
+                                <TextBox Text="{Binding RulesText}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56"
+                                         PlaceholderText="One rule per line" />
+                            </StackPanel>
+
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Working with others" FontWeight="Medium" />
+                                <TextBox Text="{Binding CollaborationText}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56"
+                                         PlaceholderText="When to hand a task to another member or to the Human, one per line" />
+                            </StackPanel>
+
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Anything else" FontWeight="Medium" />
+                                <TextBox Text="{Binding NotesText}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56"
+                                         FontFamily="monospace" PlaceholderText="Free markdown, added at the end (## sections welcome)" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- How this desktop runs it -->
+                <TabItem Header="Run">
+                    <ScrollViewer Padding="0 0 12 0">
+                        <StackPanel Spacing="14">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Engine" FontWeight="Medium" />
+                                <ComboBox ItemsSource="{Binding Engines}" SelectedItem="{Binding Engine}" HorizontalAlignment="Stretch" />
+                                <TextBlock Text="claude-code and codex run the installed CLI with your subscription; anthropic and openai call an API (openai also works with Ollama, LM Studio, vLLM)."
+                                           FontSize="11" Opacity="0.6" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Model" FontWeight="Medium" />
+                                <TextBox Text="{Binding Model}" PlaceholderText="Empty: the engine's default" />
+                            </StackPanel>
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Working folder" FontWeight="Medium" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <TextBox Text="{Binding Workdir}" />
+                                    <Button Grid.Column="1" Click="BrowseWorkdir_Click" Classes="Basic">
+                                        <materialIcons:MaterialIcon Kind="FolderOpen" Width="18" Height="18" />
+                                    </Button>
+                                </Grid>
+                                <TextBlock Text="Where the agent works on files. Agents that hand tasks to each other should share it."
+                                           FontSize="11" Opacity="0.6" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <TextBlock Text="Permissions, budget and the other engine options are under Run settings on the agent's card."
+                                       FontSize="11" Opacity="0.6" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- Where it gets tasks from -->
+                <TabItem Header="Boards">
+                    <ScrollViewer Padding="0 0 12 0">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="The agent picks up the To Do tasks assigned to it on the boards it is a member of."
+                                       FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
+                            <TextBlock Text="There are no active boards yet." Opacity="0.6" IsVisible="{Binding !HasBoards}" />
+                            <ItemsControl ItemsSource="{Binding Boards}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:BoardOptionViewModel">
+                                        <CheckBox Content="{Binding Name}" IsChecked="{Binding IsMember}" Margin="0 2" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+
+            <!-- The soul: built from the form, or edited by hand -->
+            <DockPanel Grid.Column="1">
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0 4 0 8">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Soul" FontWeight="Medium" />
+                        <TextBlock Text="The agent's system prompt. Built from the form; edit it here for anything the form cannot say."
+                                   FontSize="11" Opacity="0.6" TextWrapping="Wrap" IsVisible="{Binding !IsHandEdited}" />
+                        <TextBlock Text="Edited by hand: the form no longer changes it."
+                                   FontSize="11" Foreground="#F59F00" TextWrapping="Wrap" IsVisible="{Binding IsHandEdited}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Command="{Binding RebuildFromFormCommand}" Classes="Basic" VerticalAlignment="Top"
+                            IsVisible="{Binding IsHandEdited}" ToolTip.Tip="Discard the hand edits and build the soul from the form">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <materialIcons:MaterialIcon Kind="Restore" Width="16" Height="16" />
+                            <TextBlock Text="Rebuild from form" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+                <controls:MarkdownEditor Text="{Binding SoulText}" Mode="Split" />
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</UserControl>

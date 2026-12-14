@@ -47,6 +47,9 @@ public class DialogService : IDialogService
     public Task<List<string>?> ShowBoardMembersDialogAsync(IReadOnlyList<Agent> allAgents, List<string> currentMemberIds) =>
         ShowAsync<List<string>?>("Manage Board Members", complete => new BoardMembersDialogContent(allAgents, currentMemberIds, complete), null);
 
+    public Task<TResult> ShowCustomAsync<TResult>(string title, Func<Action<TResult>, Control> createContent, TResult defaultResult) =>
+        ShowAsync(title, createContent, defaultResult);
+
     public async Task<bool> ShowConfirmDialogAsync(string title, string message)
     {
         if (!UseWindows)

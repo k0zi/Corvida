@@ -74,6 +74,12 @@ public sealed class RackaSettings
     /// <summary>The longest one task may run before it is cancelled and handed to the Human.</summary>
     public int TaskTimeoutMinutes { get; set; } = 240;
 
+    /// <summary>
+    /// The built-in agents were made Racka agents once on this desktop (<c>BuiltInAgentSeeder.AddToRackaAsync</c>).
+    /// Kept apart from the settings form, so switching one off afterwards is not undone at the next start.
+    /// </summary>
+    public bool BuiltInAgentsAdded { get; set; }
+
     public List<RackaProfile> Profiles { get; set; } = new();
 }
 
@@ -146,6 +152,20 @@ public sealed class RackaProfileStore
             _settings.McpProjectPath = string.IsNullOrWhiteSpace(settings.McpProjectPath) ? null : settings.McpProjectPath.Trim();
             _settings.PollIntervalSeconds = Math.Clamp(settings.PollIntervalSeconds, 5, 3600);
             _settings.TaskTimeoutMinutes = Math.Clamp(settings.TaskTimeoutMinutes, 1, 24 * 60);
+            Write();
+        }
+    }
+
+    public bool BuiltInAgentsAdded
+    {
+        get { lock (_gate) return _settings.BuiltInAgentsAdded; }
+    }
+
+    public void MarkBuiltInAgentsAdded()
+    {
+        lock (_gate)
+        {
+            _settings.BuiltInAgentsAdded = true;
             Write();
         }
     }

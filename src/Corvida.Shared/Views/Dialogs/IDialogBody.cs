@@ -5,7 +5,7 @@ namespace Corvida.Views.Dialogs;
 /// OK/Cancel row, or inside a <c>RiceDialogWindow</c>, which draws the buttons itself and calls
 /// <see cref="Confirm"/> from its OK button.
 /// </summary>
-internal interface IDialogBody
+public interface IDialogBody
 {
     /// <summary>Caption of the confirming button.</summary>
     string ConfirmText { get; }

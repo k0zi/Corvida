@@ -336,6 +336,16 @@ its Unix socket (`RackaBusClient`: `/status`, `/messages`, `/cancel`). Everythin
   the agent's `mcpServers.corvida` (`IMcpInstallerService.ResolveServerCommand`), and the skills folder is the
   user's editable `SkillPaths.UserSkillsRoot`. Sockets live in `$XDG_RUNTIME_DIR/corvida-racka`, apart from the
   user's own Racka herd.
+- **Agent builder** (Racka page → New Agent, or the card's personality button): `RackaAgentBuilderViewModel` in a
+  `RackaAgentBuilderDialog` (shown with `IDialogService.ShowCustomAsync`). One dialog sets the agent's identity,
+  personality, engine/model/workdir, board membership and an optional start. The personality is put together from a
+  form by Core's `AgentSoul` (role templates, a trait catalogue, tone/length/language, list sections) into the shape
+  Racka's own souls have, with an editable live preview; once the preview is typed into, the form stops overwriting
+  it. `AgentSoul.TryParse` reads the form back **from the synced `Personality` markdown itself**, so an agent built
+  on one machine can be edited on another; sections it does not know are kept in `Notes`, and a personality not in
+  this shape (no `# Name` + "You are Name…") opens as hand-edited text, never rewritten. Each trait and style
+  option is matched by its exact sentence, so changing a sentence in `AgentSoul` makes existing souls read it back
+  as an extra line instead of a ticked option.
 
 ## PERT planning
 
@@ -382,6 +392,12 @@ Separate from the Skills feature, but the same file-based-installer shape — th
 
 - **Bundled agent templates** ship under `Corvida/Corvida/Agents/*.md` (copied to the build output via `Corvida.csproj`'s `<None Include="Agents\**" .../>`) — currently `architect`, `code-reviewer`, `developer`, `orchestrator`, `security-reviewer`. Each file uses the same frontmatter+body shape as a Claude Code subagent (`name`/`description` + Markdown body).
 - `BuiltInAgentSeeder.EnsureSeededAsync` (static, called fire-and-forget from `App.axaml.cs` at startup) reads those templates via `SkillMarkdownSerializer.Parse` and creates one `Agent` per template on first run — with a deterministic `builtin-{slug}` ID (so re-runs don't duplicate them) and a per-slug accent color — via whatever `IAgentService` is currently active (local or HTTP).
+- **The built-in agents are Racka agents**: seeding sets `IsAiAgent`, and agents seeded before Racka existed are
+  switched on once per desktop at sign-in by `BuiltInAgentSeeder.AddToRackaAsync` (recorded as
+  `RackaSettings.BuiltInAgentsAdded`, written by `RackaProfileStore.MarkBuiltInAgentsAdded` rather than the settings
+  form, so switching one off later stays off). The Racka page's "Add Built-in Agents" button runs the same thing on
+  demand while one is missing or switched off, re-seeding deleted ones. Their personality stays the template text,
+  which the agent builder opens as hand-edited.
 - `IAgentInstallerService`/`AgentInstallerService` does the reverse: it writes every *existing* `Agent` (built-in or user-created) out as one subagent definition per agent, so any Corvida Agent — not just the bundled templates — can be installed as a real subagent. Driven from the **Settings** page's Install tab, "Agents" card.
 
 ### Exporting agents as subagents

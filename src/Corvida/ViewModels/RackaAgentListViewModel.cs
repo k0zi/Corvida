@@ -5,6 +5,8 @@ using System.Threading.Tasks;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
+using Corvida.Messages;
 using Corvida.Services;
 using Corvida.Services.Racka;
 
@@ -13,10 +15,13 @@ namespace Corvida.ViewModels;
 public partial class RackaAgentListViewModel : ViewModelBase
 {
     private readonly IRackaAgentManager _manager;
+    private readonly IAgentService _agents;
     private readonly INotificationService _notifications;
     private readonly Action<RackaAgentSupervisor> _onEditProfile;
     private readonly Action<RackaAgentSupervisor> _onShowLog;
     private readonly Action _onSettings;
+    private readonly Action _onNewAgent;
+    private readonly Action<RackaAgentSupervisor> _onEditPersonality;
     private readonly DispatcherTimer _timer;
 
     [ObservableProperty] private ObservableCollection<RackaAgentCardViewModel> _cards = new();
@@ -24,11 +29,18 @@ public partial class RackaAgentListViewModel : ViewModelBase
     [ObservableProperty] private string? _rackaPath;
     [ObservableProperty] private bool _rackaMissing;
 
+    /// <summary>A bundled agent (Developer, Code Reviewer, …) is missing from Racka.</summary>
+    [ObservableProperty] private bool _canAddBuiltIns;
+
     public RackaAgentListViewModel(
-        IRackaAgentManager manager, INotificationService notifications,
-        Action<RackaAgentSupervisor> onEditProfile, Action<RackaAgentSupervisor> onShowLog, Action onSettings)
+        IRackaAgentManager manager, IAgentService agents, INotificationService notifications,
+        Action<RackaAgentSupervisor> onEditProfile, Action<RackaAgentSupervisor> onShowLog, Action onSettings,
+        Action onNewAgent, Action<RackaAgentSupervisor> onEditPersonality)
     {
+        _onNewAgent = onNewAgent;
+        _onEditPersonality = onEditPersonality;
         _manager = manager;
+        _agents = agents;
         _notifications = notifications;
         _onEditProfile = onEditProfile;
         _onShowLog = onShowLog;
@@ -53,11 +65,45 @@ public partial class RackaAgentListViewModel : ViewModelBase
     {
         var supervisors = _manager.Supervisors;
         Cards = new ObservableCollection<RackaAgentCardViewModel>(supervisors.Select(s =>
-            Cards.FirstOrDefault(c => c.Supervisor == s) ?? new RackaAgentCardViewModel(s, _manager.Store, _onEditProfile, _onShowLog)));
+            Cards.FirstOrDefault(c => c.Supervisor == s) ?? new RackaAgentCardViewModel(s, _manager.Store, _onEditProfile, _onShowLog, _onEditPersonality)));
         HasAgents = Cards.Count > 0;
         RackaPath = _manager.ResolveRackaExecutable();
         RackaMissing = RackaPath is null;
         Refresh();
+        _ = RefreshBuiltInsAsync();
+    }
+
+    private async Task RefreshBuiltInsAsync()
+    {
+        try
+        {
+            CanAddBuiltIns = BuiltInAgentSeeder.CanAddToRacka(await _agents.GetAgentsAsync());
+        }
+        catch (Exception)
+        {
+            CanAddBuiltIns = false;     // storage unreachable; the next rebuild asks again
+        }
+    }
+
+    /// <summary>Makes the bundled agents (Developer, Code Reviewer, …) Racka agents, seeding any that were deleted.</summary>
+    [RelayCommand]
+    private async Task AddBuiltIns()
+    {
+        try
+        {
+            var changed = await BuiltInAgentSeeder.AddToRackaAsync(_agents);
+            foreach (var agent in changed) WeakReferenceMessenger.Default.Send(new AgentChangedMessage(agent));
+            await _manager.RefreshAgentsAsync();
+            Rebuild();
+            if (changed.Count > 0)
+                _notifications.Success(
+                    $"{string.Join(", ", changed.Select(a => a.Name))} can now run here. Add them to a board and start them.",
+                    "Built-in Agents Added");
+        }
+        catch (Exception ex)
+        {
+            _notifications.Error(ex.Message, "Could Not Add the Built-in Agents");
+        }
     }
 
     [RelayCommand]
@@ -88,6 +134,9 @@ public partial class RackaAgentListViewModel : ViewModelBase
 
     [RelayCommand]
     private void OpenSettings() => _onSettings();
+
+    [RelayCommand]
+    private void NewAgent() => _onNewAgent();
 }
 
 /// <summary>One AI agent on the Racka page.</summary>
@@ -96,6 +145,7 @@ public partial class RackaAgentCardViewModel : ViewModelBase
     private readonly RackaProfileStore _store;
     private readonly Action<RackaAgentSupervisor> _onEditProfile;
     private readonly Action<RackaAgentSupervisor> _onShowLog;
+    private readonly Action<RackaAgentSupervisor> _onEditPersonality;
 
     [ObservableProperty] private string _name = "";
     [ObservableProperty] private string _colorHex = "#808080";
@@ -112,9 +162,11 @@ public partial class RackaAgentCardViewModel : ViewModelBase
 
     public RackaAgentCardViewModel(
         RackaAgentSupervisor supervisor, RackaProfileStore store,
-        Action<RackaAgentSupervisor> onEditProfile, Action<RackaAgentSupervisor> onShowLog)
+        Action<RackaAgentSupervisor> onEditProfile, Action<RackaAgentSupervisor> onShowLog,
+        Action<RackaAgentSupervisor> onEditPersonality)
     {
         Supervisor = supervisor;
+        _onEditPersonality = onEditPersonality;
         _store = store;
         _onEditProfile = onEditProfile;
         _onShowLog = onShowLog;
@@ -193,4 +245,7 @@ public partial class RackaAgentCardViewModel : ViewModelBase
 
     [RelayCommand]
     private void ShowLog() => _onShowLog(Supervisor);
+
+    [RelayCommand]
+    private void EditPersonality() => _onEditPersonality(Supervisor);
 }

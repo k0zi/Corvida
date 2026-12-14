@@ -161,6 +161,21 @@ public partial class App : Application
                     // Best-effort default content; the user can still create agents manually.
                 }
 
+                // Once per desktop, the bundled agents become Racka agents. Agents seeded before Racka existed were
+                // stored as plain members; after this, switching one off on the Agents page stays switched off.
+                if (!racka.Store.BuiltInAgentsAdded)
+                {
+                    try
+                    {
+                        await BuiltInAgentSeeder.AddToRackaAsync(Services.GetRequiredService<IAgentService>());
+                        racka.Store.MarkBuiltInAgentsAdded();
+                    }
+                    catch
+                    {
+                        // Storage unreachable: try again at the next sign-in. The Racka page also offers it.
+                    }
+                }
+
                 await agentsPage.RefreshAsync();
                 await realtime.RestartAsync();
                 if (mainVm.CurrentUser?.IsAdmin == true) await usersPage.RefreshAsync();

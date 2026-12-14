@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Corvida.Models;
@@ -26,4 +27,11 @@ public interface IDialogService
     Task<string?> ShowPasswordDialogAsync(string title, string prompt, string confirmLabel = "Confirm");
     Task<string?> ShowPickerDialogAsync(string title, IReadOnlyList<string> options);
     Task<List<string>?> ShowBoardMembersDialogAsync(IReadOnlyList<Agent> allAgents, List<string> currentMemberIds);
+
+    /// <summary>
+    /// Shows a dialog body the caller builds: a window on the desktop, an overlay in the browser. The body gets the
+    /// callback that closes the dialog with a result; Cancel or Esc closes it with <paramref name="defaultResult"/>.
+    /// A body implementing <c>IDialogBody</c> has its OK/Cancel row drawn by the window.
+    /// </summary>
+    Task<TResult> ShowCustomAsync<TResult>(string title, Func<Action<TResult>, Avalonia.Controls.Control> createContent, TResult defaultResult);
 }

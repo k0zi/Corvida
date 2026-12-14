@@ -15,7 +15,20 @@
         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0 0 0 16">
             <TextBlock Text="Racka" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                <Button Command="{Binding StartAllCommand}" Classes="accent">
+                <Button Command="{Binding NewAgentCommand}" Classes="accent">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <materialIcons:MaterialIcon Kind="Plus" Width="16" Height="16"/>
+                        <TextBlock Text="New Agent"/>
+                    </StackPanel>
+                </Button>
+                <Button Command="{Binding AddBuiltInsCommand}" Classes="Basic" IsVisible="{Binding CanAddBuiltIns}"
+                        ToolTip.Tip="Run Corvida's built-in agents (Developer, Code Reviewer, Architect, Orchestrator, Security Reviewer) here too">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <materialIcons:MaterialIcon Kind="AccountMultiplePlus" Width="16" Height="16"/>
+                        <TextBlock Text="Add Built-in Agents"/>
+                    </StackPanel>
+                </Button>
+                <Button Command="{Binding StartAllCommand}" Classes="Basic">
                     <StackPanel Orientation="Horizontal" Spacing="4">
                         <materialIcons:MaterialIcon Kind="Play" Width="16" Height="16"/>
                         <TextBlock Text="Start All"/>
@@ -45,7 +58,7 @@
 
         <StackPanel DockPanel.Dock="Top" Margin="0 0 0 12" Spacing="4" IsVisible="{Binding !HasAgents}">
             <TextBlock Text="No AI agents yet." FontWeight="Medium"/>
-            <TextBlock Text="Open an agent on the Agents page and switch on “AI agent”. It appears here, and once started it picks up the To Do tasks assigned to it on every board it belongs to."
+            <TextBlock Text="Put one together with New Agent, or open an agent on the Agents page and switch on “AI agent”. It appears here, and once started it picks up the To Do tasks assigned to it on every board it belongs to."
                        TextWrapping="Wrap" Opacity="0.7"/>
         </StackPanel>
 
@@ -90,6 +103,9 @@
                                     </Button>
                                     <Button Command="{Binding ShowLogCommand}" Classes="Basic" ToolTip.Tip="Log">
                                         <materialIcons:MaterialIcon Kind="TextBoxOutline" Width="16" Height="16"/>
+                                    </Button>
+                                    <Button Command="{Binding EditPersonalityCommand}" Classes="Basic" ToolTip.Tip="Personality, boards and engine">
+                                        <materialIcons:MaterialIcon Kind="AccountEdit" Width="16" Height="16"/>
                                     </Button>
                                     <Button Command="{Binding EditProfileCommand}" Classes="Basic" ToolTip.Tip="Run settings">
                                         <materialIcons:MaterialIcon Kind="Tune" Width="16" Height="16"/>
