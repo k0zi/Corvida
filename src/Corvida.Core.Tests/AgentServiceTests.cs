@@ -23,10 +23,12 @@ public class AgentServiceTests : IDisposable
     public void Dispose() => _dir.Dispose();
 
     [Fact]
-    public async Task GetAgentsAsync_ReturnsEmpty_WhenAgentsDirDoesNotExist()
+    public async Task GetAgentsAsync_ReturnsOnlyTheHuman_WhenAgentsDirDoesNotExist()
     {
         var result = await _sut.GetAgentsAsync();
-        Assert.Empty(result);
+        var human = Assert.Single(result);
+        Assert.Equal(ReservedAgents.HumanId, human.Id);
+        Assert.False(human.IsAiAgent);
     }
 
     [Fact]
@@ -55,7 +57,7 @@ public class AgentServiceTests : IDisposable
     public async Task GetAgentsAsync_ReturnsSavedAgent_AfterCreate()
     {
         var created = await _sut.CreateAgentAsync("Ada");
-        var agents = await _sut.GetAgentsAsync();
+        var agents = (await _sut.GetAgentsAsync()).Where(a => !ReservedAgents.IsHuman(a.Id)).ToList();
         Assert.Single(agents);
         Assert.Equal(created.Id, agents[0].Id);
     }
@@ -190,5 +192,60 @@ public class AgentServiceTests : IDisposable
         var unassigned = Assert.Single(reloadedBoard.CellOrders, c => c.GroupId == group.Id && c.AgentId is null);
         Assert.Contains("task-1", unassigned.TaskIds);
         Assert.Contains("task-2", unassigned.TaskIds);
+    }
+
+    [Theory]
+    [InlineData("Human")]
+    [InlineData(" human ")]
+    [InlineData("HUMAN")]
+    public async Task CreateAgentAsync_RefusesTheReservedName(string name)
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.CreateAgentAsync(name));
+    }
+
+    [Fact]
+    public async Task SaveAgentAsync_RefusesRenamingAnAgentToHuman()
+    {
+        var agent = await _sut.CreateAgentAsync("Ada");
+        agent.Name = "Human";
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.SaveAgentAsync(agent));
+    }
+
+    [Fact]
+    public async Task SaveAgentAsync_RefusesRenamingOrAiFlaggingTheHuman()
+    {
+        var human = (await _sut.GetAgentAsync(ReservedAgents.HumanId))!;
+
+        human.Name = "Somebody";
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.SaveAgentAsync(human));
+
+        human.Name = ReservedAgents.HumanName;
+        human.IsAiAgent = true;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.SaveAgentAsync(human));
+    }
+
+    [Fact]
+    public async Task SaveAgentAsync_AcceptsEditsToTheHumansDescription()
+    {
+        var human = (await _sut.GetAgentAsync(ReservedAgents.HumanId))!;
+        human.Description = "The product owner.";
+        await _sut.SaveAgentAsync(human);
+        Assert.Equal("The product owner.", (await _sut.GetAgentAsync(ReservedAgents.HumanId))!.Description);
+    }
+
+    [Fact]
+    public async Task DeleteAgentAsync_RefusesTheHuman()
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.DeleteAgentAsync(ReservedAgents.HumanId));
+        Assert.NotNull(await _sut.GetAgentAsync(ReservedAgents.HumanId));
+    }
+
+    [Fact]
+    public async Task IsAiAgent_SurvivesARoundTrip()
+    {
+        var agent = await _sut.CreateAgentAsync("Ada");
+        agent.IsAiAgent = true;
+        await _sut.SaveAgentAsync(agent);
+        Assert.True((await _sut.GetAgentAsync(agent.Id))!.IsAiAgent);
     }
 }

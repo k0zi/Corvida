@@ -22,6 +22,7 @@ public partial class SettingsViewModel : PageBase
     private readonly IAuthClient _authClient;
     private readonly IApiKeyService _apiKeyService;
     private readonly IServerInstallerService _serverInstaller;
+    private readonly IRackaInstallerService _rackaInstaller;
     private Func<Task>? _onSaved;
     private Func<Task>? _onAuthChanged;
 
@@ -62,9 +63,10 @@ public partial class SettingsViewModel : PageBase
     public override MaterialIconKind Icon => MaterialIconKind.Cog;
     public override int DisplayOrder => 99;
 
-    public SettingsViewModel(ISettingsService settingsService, IDialogService dialogService, INotificationService notifications, IExportService exportService, ISkillInstallerService skillInstallerService, IAgentInstallerService agentInstallerService, IMcpInstallerService mcpInstallerService, IAuthClient authClient, IApiKeyService apiKeyService, IServerInstallerService serverInstaller)
+    public SettingsViewModel(ISettingsService settingsService, IDialogService dialogService, INotificationService notifications, IExportService exportService, ISkillInstallerService skillInstallerService, IAgentInstallerService agentInstallerService, IMcpInstallerService mcpInstallerService, IAuthClient authClient, IApiKeyService apiKeyService, IServerInstallerService serverInstaller, IRackaInstallerService rackaInstaller)
     {
         _serverInstaller = serverInstaller;
+        _rackaInstaller = rackaInstaller;
         _authClient = authClient;
         _apiKeyService = apiKeyService;
         _settingsService = settingsService;
@@ -90,6 +92,7 @@ public partial class SettingsViewModel : PageBase
 
         _ = RefreshAgentInstallStateAsync();
         _ = LoadServerStateAsync();
+        _ = LoadRackaStatusAsync(checkLatest: false);
     }
 
     partial void OnClaudeCodeSkillsPathChanged(string value) => ClaudeCodeSkillsInstalled = _skillInstallerService.IsInstalled(value);

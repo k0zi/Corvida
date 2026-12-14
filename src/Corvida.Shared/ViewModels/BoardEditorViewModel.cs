@@ -164,7 +164,10 @@ public partial class BoardEditorViewModel : ViewModelBase,
         var collapsed = Rows.Where(r => !r.IsExpanded).Select(r => r.AgentId ?? "").ToHashSet();
         Rows.Clear();
         Rows.Add(CreateRow(null, null));
-        foreach (var agentId in Board.AgentIds)
+        // The Human is a member of every board without being listed, so a hand-off to it always has a lane.
+        var human = await _agentService.GetAgentAsync(ReservedAgents.HumanId) ?? ReservedAgents.CreateHuman();
+        Rows.Add(CreateRow(human, ReservedAgents.HumanId));
+        foreach (var agentId in Board.AgentIds.Where(id => !ReservedAgents.IsHuman(id)))
         {
             var agent = await _agentService.GetAgentAsync(agentId);
             Rows.Add(CreateRow(agent, agentId));
@@ -499,7 +502,7 @@ public partial class BoardEditorViewModel : ViewModelBase,
     {
         if (IsReadOnly) return;
 
-        var allAgents = await _agentService.GetAgentsAsync();
+        var allAgents = (await _agentService.GetAgentsAsync()).Where(a => !ReservedAgents.IsHuman(a.Id)).ToList();
         var result = await _dialogService.ShowBoardMembersDialogAsync(allAgents, Board.AgentIds);
         if (result is null) return;
 

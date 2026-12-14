@@ -193,4 +193,22 @@ public class AgentMarkdownSerializerTests
         var agent = AgentMarkdownSerializer.Parse(text);
         Assert.Equal(string.Empty, agent.Personality);
     }
+
+    [Fact]
+    public void IsAiAgent_RoundTrips()
+    {
+        var agent = MakeAgent();
+        agent.IsAiAgent = true;
+        var output = AgentMarkdownSerializer.Serialize(agent);
+        Assert.Contains("ai: true", output);
+        Assert.True(AgentMarkdownSerializer.Parse(output).IsAiAgent);
+    }
+
+    [Fact]
+    public void IsAiAgent_IsLeftOutWhenFalse_AndFalseWhenMissing()
+    {
+        var output = AgentMarkdownSerializer.Serialize(MakeAgent());
+        Assert.DoesNotContain("ai:", output);
+        Assert.False(AgentMarkdownSerializer.Parse(output).IsAiAgent);
+    }
 }

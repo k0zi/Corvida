@@ -37,7 +37,12 @@
                                            IsVisible="{Binding AvatarDataUri, Converter={x:Static avc:ObjectConverters.IsNotNull}}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Name}" FontSize="18" FontWeight="Medium"/>
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock Text="{Binding Name}" FontSize="18" FontWeight="Medium"/>
+                                        <materialIcons:MaterialIcon Kind="RobotOutline" Width="18" Height="18" Opacity="0.7"
+                                                                    ToolTip.Tip="AI agent – runs on the Racka page"
+                                                                    IsVisible="{Binding IsAiAgent}"/>
+                                    </StackPanel>
                                     <TextBlock Text="{Binding Personality}" FontSize="12" Opacity="0.6"
                                                TextTrimming="CharacterEllipsis" MaxLines="1"/>
                                 </StackPanel>
@@ -52,6 +57,7 @@
                                     </Button>
                                     <Button Command="{Binding $parent[ItemsControl].((vm:AgentsListViewModel)DataContext).DeleteAgentCommand}"
                                             CommandParameter="{Binding}"
+                                            IsVisible="{Binding Id, Converter={x:Static conv:AgentConverters.IsNotHumanId}}"
                                             Classes="Basic Danger">
                                         <materialIcons:MaterialIcon Kind="Delete" Width="16" Height="16"/>
                                     </Button>

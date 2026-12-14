@@ -23,7 +23,8 @@ public class AgentInstallerService(IAgentService agentService) : IAgentInstaller
     public async Task<AgentInstallResult> InstallAsync(AgentTarget target, string targetRoot)
     {
         var root = PathUtil.Expand(targetRoot);
-        var agents = await agentService.GetAgentsAsync();
+        // The Human stands for a person, not for a subagent definition.
+        var agents = (await agentService.GetAgentsAsync()).Where(a => !ReservedAgents.IsHuman(a.Id)).ToList();
         if (agents.Count == 0) return AgentInstallResult.Empty;
 
         Directory.CreateDirectory(root);

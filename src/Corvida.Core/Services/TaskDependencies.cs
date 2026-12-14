@@ -14,8 +14,7 @@ public static class TaskDependencies
     /// <summary>The column that counts as finished: the default boards and the plan skill both name it so.</summary>
     public const string DoneGroupName = "Done";
 
-    public static KanbanGroup? FindDoneGroup(Board board) =>
-        board.Groups.FirstOrDefault(g => string.Equals(g.Name.Trim(), DoneGroupName, StringComparison.OrdinalIgnoreCase));
+    public static KanbanGroup? FindDoneGroup(Board board) => BoardColumns.FindDone(board);
 
     /// <summary>
     /// True when making <paramref name="taskId"/> depend on <paramref name="predecessorId"/> would close a

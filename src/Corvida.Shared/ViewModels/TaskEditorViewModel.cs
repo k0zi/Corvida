@@ -77,7 +77,8 @@ public partial class TaskEditorViewModel : ViewModelBase
 
     private async Task LoadBoardMembersAsync()
     {
-        foreach (var agentId in _board.AgentIds)
+        BoardMembers.Add(await _agentService.GetAgentAsync(ReservedAgents.HumanId) ?? ReservedAgents.CreateHuman());
+        foreach (var agentId in _board.AgentIds.Where(id => !ReservedAgents.IsHuman(id)))
         {
             var agent = await _agentService.GetAgentAsync(agentId);
             if (agent is not null) BoardMembers.Add(agent);

@@ -42,6 +42,9 @@ namespace Corvida.Api.Migrations
                         .HasColumnType("text")
                         .HasDefaultValue("");
 
+                    b.Property<bool>("IsAiAgent")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");

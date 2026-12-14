@@ -1,8 +1,11 @@
 using System;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
+using Corvida.Messages;
 using Corvida.Models;
 using Corvida.Services;
 
@@ -29,7 +32,8 @@ public partial class AgentsListViewModel : ViewModelBase
     public async Task LoadAsync()
     {
         var agents = await _agentService.GetAgentsAsync();
-        Agents = new ObservableCollection<Agent>(agents);
+        // The Human first: it is on every board, and the others follow in the order they were stored.
+        Agents = new ObservableCollection<Agent>(agents.OrderBy(a => !ReservedAgents.IsHuman(a.Id)));
     }
 
     [RelayCommand]
@@ -38,7 +42,16 @@ public partial class AgentsListViewModel : ViewModelBase
         var name = await _dialogService.ShowInputDialogAsync("Add Agent", "Name:", "e.g. Ada");
         if (name is null) return;
 
-        var agent = await _agentService.CreateAgentAsync(name);
+        Agent agent;
+        try
+        {
+            agent = await _agentService.CreateAgentAsync(name);
+        }
+        catch (InvalidOperationException ex)
+        {
+            await _dialogService.ShowMessageAsync("Cannot Add Agent", ex.Message);
+            return;
+        }
         Agents.Add(agent);
         _onEditAgent(agent);
     }
@@ -59,6 +72,7 @@ public partial class AgentsListViewModel : ViewModelBase
         {
             await _agentService.DeleteAgentAsync(agent.Id);
             Agents.Remove(agent);
+            WeakReferenceMessenger.Default.Send(new AgentDeletedMessage(agent.Id));
             _notifications.Success($"Agent '{agent.Name}' was deleted.");
         }
         catch (InvalidOperationException ex)

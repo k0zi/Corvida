@@ -48,7 +48,8 @@ Four entities, in `Corvida.Core/Models`:
 - **Board** — has `Id`, `Name`, a list of `KanbanGroup`, `IsArchived`, `AgentIds` (board membership), and `CellOrders` (persisted per-cell task ordering for the swimlane grid)
 - **KanbanGroup** — a column (e.g. "To-Do"); holds a list of task IDs (`TaskIds`)
 - **KanbanTask** — carries `Title`, `Description` (markdown), `Priority`, `Created`, optional `PlannedStart`/`PlannedEnd`, `AssignedAgentId`, plus `BoardId` and `GroupId` back-references. For PERT planning it also has `DependsOn` (IDs of prerequisite tasks on the same board) and an optional three-point estimate in days (`EstimateOptimistic`/`EstimateMostLikely`/`EstimatePessimistic`) — see [PERT](#pert-planning)
-- **Agent** — a board member (human or AI); carries `Id`, `Name`, `Personality` (markdown), `Color`, optional `AvatarDataUri`. Boards reference agents by `AgentIds`; tasks reference an assignee by `AssignedAgentId`. Agents are managed from the desktop app's **Agents** page and are independent of any single board (assign the same agent across multiple boards).
+- **Agent** — a board member (human or AI); carries `Id`, `Name`, `Personality` (markdown), `Color`, optional `AvatarDataUri`, and `IsAiAgent` (run autonomously by the desktop's Racka page — see [Racka agents](#racka-agents-corvida)). Boards reference agents by `AgentIds`; tasks reference an assignee by `AssignedAgentId`. Agents are managed from the desktop app's **Agents** page and are independent of any single board (assign the same agent across multiple boards).
+  - **The Human** (`ReservedAgents`, id `human`) is a built-in member standing for a person: agents hand it what a person must answer, approve or do. It is an implicit member of every board (`ReservedAgents.IsMember`; the board editor always shows its lane, it is never written into `AgentIds`), cannot be deleted, renamed or flagged AI, and no other agent may be named `Human`. `ReservedAgents.Validate` is the one rule, called by `AgentService`, the API endpoints and (through the services) the MCP tools. The row exists because the API migration `AddAgentIsAiAgentAndHuman` inserts it and `AgentService` writes `agents/human.md` on first read — tasks need a real assignee record for the FK.
 
 `AppSettings` (also in Core) holds `DataPath`, `StorageMode`, and optional `ServerUrl`.
 
@@ -129,9 +130,10 @@ Every top-level menu page implements `PageBase` (`MenuTitle`, `Icon`, `DisplayOr
 | 0 | `BoardsPageViewModel` | `BoardsListViewModel`, `BoardEditorViewModel`, `TaskEditorViewModel` |
 | 5 | `PertPageViewModel` | PERT network, phases, table and timeline of one board (see [PERT](#pert-planning)) |
 | 10 | `AgentsPageViewModel` | `AgentsListViewModel`, `AgentEditorViewModel` — CRUD over `Agent` |
+| 15 | `RackaPageViewModel` | desktop only: the AI agents' supervisors — state, start/pause/stop, run settings, log (see [Racka agents](#racka-agents-corvida)) |
 | 20 | `SkillsPageViewModel` | `SkillsListViewModel`, `SkillEditorViewModel` — CRUD over `Skill` (see [Skills](#skills-corvida)) |
 | 50 | `ArchivedBoardsViewModel` | read-only list of archived boards |
-| 99 | `SettingsViewModel` | General tab: storage mode, data path, login, access keys, export. Install tab: Podman server, MCP, skill and agent installers (partials `SettingsViewModel.*.cs`) |
+| 99 | `SettingsViewModel` | General tab: storage mode, data path, login, access keys, export. Install tab: Podman server, Racka, MCP, skill and agent installers (partials `SettingsViewModel.*.cs`) |
 
 Each list/editor pair follows the same shape: the list `ViewModel` takes an `Action<T> onEdit` callback into its constructor and the owning page's nav-stack (`NavigateTo`/`GoBack`) wires it to push/pop the editor; the editor takes `(entity, service, Action<T> onSaved, Action onBack)` and exposes a `[RelayCommand] Save()` / `[RelayCommand] GoBack()`. Copy `AgentsPageViewModel`/`AgentsListViewModel`/`AgentEditorViewModel` (or the newer `Skills*` equivalents) as the template for a new CRUD page rather than the heavier `BoardEditorViewModel`.
 
@@ -275,11 +277,15 @@ stdio transport; uses `ModelContextProtocol` 1.3.0. Tools are discovered automat
 
 `SettingsLoader` (hosted service) loads `settings.json` before any tool calls are served.
 
-**25 tools across three classes in `Tools/`:**
+**28 tools across three classes in `Tools/`:**
 
 `BoardTools` — `list_boards`, `get_board`, `create_board`, `delete_board`, `add_group`, `rename_group`, `delete_group`, `add_board_member`, `remove_board_member`, `reorder_board_members`
 
-`TaskTools` — `list_tasks`, `get_task`, `create_task`, `update_task`, `delete_task`, `move_task`, `assign_agent`, `add_dependency`, `remove_dependency`, `get_pert_schedule`
+`TaskTools` — `list_tasks`, `get_task`, `create_task`, `update_task`, `delete_task`, `move_task`, `assign_agent`, `list_agent_tasks`, `handoff_task`, `complete_task`, `add_dependency`, `remove_dependency`, `get_pert_schedule`
+
+Every move goes through `TaskPlacement.MoveAsync` (Core), which keeps the group's `TaskIds`, the task's
+`GroupId`/`AssignedAgentId` and `Board.CellOrders` in step. Columns are found by `BoardColumns` (case, spaces,
+`-` and `_` ignored), because new boards say `To-Do`/`In-Progress` and the plan skill says `To Do`/`In Progress`.
 
 `AgentTools` — `list_agents`, `get_agent`, `create_agent`, `update_agent`, `delete_agent`
 
@@ -294,6 +300,42 @@ To connect from Claude Desktop, add to `~/.config/claude/claude_desktop_config.j
   }
 }
 ```
+
+## Racka agents (Corvida)
+
+An agent with `IsAiAgent` is run by the desktop app as a [Racka](https://github.com/k0zi/Racka) agent process
+(`racka run <dir> --no-chat`, one per agent) from the **Racka** page. Racka is a separate tool, not a library
+reference: it is installed as the `Racka` .NET global tool from nuget.org (Settings → Install → Racka card,
+`RackaInstallerService`: `dotnet tool install|update|uninstall -g Racka`; needs the .NET SDK, which the
+self-contained package does not bring, so the card finds `dotnet` itself and shows how to install the SDK when
+it is missing). The app finds the `racka` executable (Racka setting, PATH, `~/.dotnet/tools`) and speaks to each agent over
+its Unix socket (`RackaBusClient`: `/status`, `/messages`, `/cancel`). Everything lives in
+`Corvida/Services/Racka/`; the browser host does not register the page.
+
+- **Corvida watches the boards, not the agent.** `RackaAgentSupervisor` loads the boards itself
+  (`AgentWorkQueue.NextTodo`: assigned to the agent, in To Do, not blocked by a prerequisite, High priority first)
+  and only then sends the agent an `ask`. A sleeping agent therefore costs no model calls. It wakes on
+  `IRealtimeClient` task/board events (ServerHosted), on a `FileSystemWatcher` over `{DataPath}/boards`
+  (LocalFolder — the agents write through the separate MCP process, which nothing else would notice), and on
+  the poll interval as a safety net.
+- **Claim, then hand over.** The supervisor moves the task to In Progress *before* sending it, records it as
+  `RackaProfile.ActiveTaskId`, and uses `corvida:task:<taskId>` as the Racka conversation key. The agent ends it
+  through MCP with `complete_task` or `handoff_task` (to another member's To Do, or to `human`). Whatever is still
+  In Progress and assigned to the agent afterwards — failure, timeout, an answer without either call — is handed
+  to the Human with the reply quoted, so a task can never loop.
+- **Pause** stops taking new tasks (the running one finishes). **Stop** cancels the task, SIGTERMs the process
+  (Racka then removes its socket and kills its claude/codex child) and leaves the task In Progress; the next start
+  resumes it in the same conversation. A crashed process is restarted up to three times with backoff, then the
+  agent stays in Error. App exit SIGTERMs every agent and kills what is left after a few seconds; a leftover
+  instance from a crashed app is found on the socket and ended before a new one starts.
+- **Run settings are per machine** (`RackaProfileStore`, `{AppData}/Corvida/racka/racka.json`): engine, model,
+  working folder (default `~/CorvidaWorkspace`, shared so a hand-off finds the previous agent's files),
+  permissions, auto-start. `RackaAgentDirectory` regenerates `agent.yaml` and `soul.md` (from `Personality`) in
+  `{AppData}/Corvida/racka/agents/<rackaName>/` on every start; Racka's `memory/` and `state/` there are kept. The
+  Racka name is fixed on first use, so renaming the agent keeps its memory. The Corvida MCP server is passed as
+  the agent's `mcpServers.corvida` (`IMcpInstallerService.ResolveServerCommand`), and the skills folder is the
+  user's editable `SkillPaths.UserSkillsRoot`. Sockets live in `$XDG_RUNTIME_DIR/corvida-racka`, apart from the
+  user's own Racka herd.
 
 ## PERT planning
 
@@ -329,7 +371,7 @@ ignored everywhere rather than treated as errors.
 
 The desktop app can install Claude-Code-style skills (a `SKILL.md` with YAML frontmatter + Markdown body, used by e.g. `/corvida-plan` and `/corvida-implement` in this very repo) into Claude Code, OpenCode, or Hermes' skills folders, and lets you create/edit/delete them from a **Skills** menu page instead of hand-editing files.
 
-- **Bundled skills** ship under `Corvida/Corvida/Skills/<id>/` (copied to the build output via `Corvida.csproj`'s `<None Include="Skills\**" .../>`) — currently `corvida-implement` and `corvida-plan`. Each skill folder has `SKILL.md` (frontmatter `name`/`description` + body) and `agents/openai.yaml` (`interface.display_name`/`interface.short_description`, consumed by non-Claude agent surfaces).
+- **Bundled skills** ship under `Corvida/Corvida/Skills/<id>/` (copied to the build output via `Corvida.csproj`'s `<None Include="Skills\**" .../>`) — currently `corvida-agent` (the per-task protocol Racka agents follow), `corvida-implement` and `corvida-plan`. `SkillPaths.EnsureSeeded` only seeds a missing folder, so a skill added later reaches existing installs only through `SkillPaths.EnsureSkill` (the Racka page calls it for `corvida-agent`). Each skill folder has `SKILL.md` (frontmatter `name`/`description` + body) and `agents/openai.yaml` (`interface.display_name`/`interface.short_description`, consumed by non-Claude agent surfaces).
 - **Editable copy**: `SkillPaths.UserSkillsRoot` (`{AppData}/Corvida/skills/`) is a user-writable folder seeded once from the bundled skills via `SkillPaths.EnsureSeeded()` (called at app startup in `App.axaml.cs`). All editing/install operations read from and write to this folder, never the bundled/read-only one — a packaged (deb) install can't write next to its own binaries, and edits there would be lost on the next build anyway.
 - `ISkillService`/`SkillService` — file-based CRUD (`GetSkillsAsync`/`CreateSkillAsync`/`SaveSkillAsync`/`DeleteSkillAsync`) over `UserSkillsRoot`, desktop-only (not in `Corvida.Core` — skills aren't synced via the API/MCP like boards/tasks/agents are). `SkillMarkdownSerializer` / `SkillAgentYamlSerializer` hand-parse the two file formats, same style as `MarkdownSerializer` in Core.
 - `ISkillInstallerService`/`SkillInstallerService` — discovers skills dynamically from `UserSkillsRoot` (no hardcoded list) and copies both `SKILL.md` and `agents/openai.yaml` into a target root. Driven from the **Settings** page's Install tab, "Skills" card, with per-tool target paths (`~/.claude/skills`, `~/.config/opencode/skills`, `~/.hermes/skills`).

@@ -8,7 +8,7 @@ using ModelContextProtocol.Server;
 namespace Corvida.Mcp.Tools;
 
 [McpServerToolType]
-public sealed class TaskTools(IBoardService boards, ITaskService tasks)
+public sealed class TaskTools(IBoardService boards, ITaskService tasks, IAgentService agents)
 {
     private static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };
 
@@ -76,7 +76,7 @@ public sealed class TaskTools(IBoardService boards, ITaskService tasks)
 
         await tasks.SaveTaskAsync(task);
         group.TaskIds.Add(task.Id);
-        RelocateInCellOrders(board!, task.Id, groupId, null);
+        TaskPlacement.RelocateInCellOrders(board!, task.Id, groupId, null);
         await boards.SaveBoardAsync(board!);
 
         return JsonSerializer.Serialize(new { task.Id, task.Title, task.GroupId }, JsonOpts);
@@ -153,32 +153,22 @@ public sealed class TaskTools(IBoardService boards, ITaskService tasks)
         var board = allBoards.FirstOrDefault(b => b.Id == boardId);
         if (board is null) return """{"error":"Board not found"}""";
 
-        var destGroup = board.Groups.FirstOrDefault(g => g.Id == toGroupId);
-        if (destGroup is null) return """{"error":"Destination group not found"}""";
+        if (board.Groups.All(g => g.Id != toGroupId)) return """{"error":"Destination group not found"}""";
 
-        KanbanGroup? sourceGroup = null;
-        foreach (var group in board.Groups)
-            if (group.TaskIds.Remove(taskId)) { sourceGroup = group; break; }
-
+        var sourceGroup = board.Groups.FirstOrDefault(g => g.TaskIds.Contains(taskId));
         if (sourceGroup is null) return """{"error":"Task not found in any group"}""";
 
-        destGroup.TaskIds.Add(taskId);
-
         var task = await tasks.GetTaskAsync(boardId, taskId);
-        if (task is not null)
-        {
-            task.GroupId = toGroupId;
-            await tasks.SaveTaskAsync(task);
-            RelocateInCellOrders(board, taskId, toGroupId, task.AssignedAgentId);
-        }
+        if (task is null) return """{"error":"Task not found"}""";
 
-        await boards.SaveBoardAsync(board);
+        await TaskPlacement.MoveAsync(boards, tasks, board, task, toGroupId, task.AssignedAgentId);
         return JsonSerializer.Serialize(new { taskId, from = sourceGroup.Id, to = toGroupId }, JsonOpts);
     }
 
     [McpServerTool, Description(
         "Assign a task to a agent (vertical placement in the board's swimlane grid), " +
-        "or pass agentId=null to unassign it back to the Unassigned row.")]
+        "or pass agentId=null to unassign it back to the Unassigned row. The agent must be a board member; " +
+        "the built-in Human ('human') always is.")]
     public async Task<string> assign_agent(
         [Description("The board ID")] string boardId,
         [Description("The task ID to assign")] string taskId,
@@ -192,13 +182,93 @@ public sealed class TaskTools(IBoardService boards, ITaskService tasks)
         var task = await tasks.GetTaskAsync(boardId, taskId);
         if (task is null) return """{"error":"Task not found"}""";
 
-        task.AssignedAgentId = agentId;
-        await tasks.SaveTaskAsync(task);
+        if (agentId is not null)
+        {
+            if (await agents.GetAgentAsync(agentId) is null) return """{"error":"Agent not found"}""";
+            if (!ReservedAgents.IsMember(board, agentId))
+                return """{"error":"The agent is not a member of this board; add it with add_board_member first"}""";
+        }
 
-        RelocateInCellOrders(board, taskId, task.GroupId, agentId);
-        await boards.SaveBoardAsync(board);
+        await TaskPlacement.MoveAsync(boards, tasks, board, task, task.GroupId, agentId);
 
         return JsonSerializer.Serialize(new { taskId, assignedAgentId = agentId }, JsonOpts);
+    }
+
+    [McpServerTool, Description(
+        "List the tasks assigned to an agent across every active board it belongs to, grouped by column " +
+        "(e.g. To Do / In Progress / Done). 'blocked' means a prerequisite task is not done yet.")]
+    public async Task<string> list_agent_tasks(
+        [Description("The agent ID")] string agentId,
+        CancellationToken cancellationToken)
+    {
+        var items = AgentWorkQueue.ListFor(agentId, await BoardSnapshot.LoadAllAsync(boards, tasks));
+        return JsonSerializer.Serialize(items.Select(i => new
+        {
+            boardId = i.Board.Id,
+            boardName = i.Board.Name,
+            groupId = i.Group.Id,
+            groupName = i.Group.Name,
+            taskId = i.Task.Id,
+            i.Task.Title,
+            i.Task.Priority,
+            blocked = i.IsBlocked,
+        }), JsonOpts);
+    }
+
+    [McpServerTool, Description(
+        "Hand a task over to another board member: assigns it to them, moves it to the board's To Do column and " +
+        "appends your note to the description under a '## Handoff from <you>' heading. Use toAgentId='human' when a " +
+        "person has to answer a question, approve or do something; the note must then say exactly what is needed.")]
+    public async Task<string> handoff_task(
+        [Description("The board ID")] string boardId,
+        [Description("The task ID")] string taskId,
+        [Description("The agent ID that takes the task over, or 'human'")] string toAgentId,
+        [Description("What was done so far and what the next member has to do (markdown)")] string note,
+        CancellationToken cancellationToken,
+        [Description("Your own agent ID, to sign the note; optional")] string? fromAgentId = null)
+    {
+        var board = (await boards.GetBoardsAsync()).FirstOrDefault(b => b.Id == boardId);
+        if (board is null) return """{"error":"Board not found"}""";
+        var task = await tasks.GetTaskAsync(boardId, taskId);
+        if (task is null) return """{"error":"Task not found"}""";
+
+        var target = await agents.GetAgentAsync(toAgentId);
+        if (target is null) return """{"error":"Target agent not found"}""";
+        if (!ReservedAgents.IsMember(board, toAgentId))
+            return """{"error":"The target agent is not a member of this board; hand it to a member or to 'human'"}""";
+
+        var todo = BoardColumns.FindTodo(board);
+        if (todo is null) return """{"error":"The board has no To Do column"}""";
+
+        var from = fromAgentId is null ? null : await agents.GetAgentAsync(fromAgentId);
+        var heading = $"Handoff from {from?.Name ?? fromAgentId ?? task.AssignedAgentId ?? "unknown"} to {target.Name}";
+        task.Description = TaskPlacement.AppendSection(task.Description, heading, note);
+        await TaskPlacement.MoveAsync(boards, tasks, board, task, todo.Id, toAgentId);
+
+        return JsonSerializer.Serialize(new { taskId, assignedAgentId = toAgentId, groupId = todo.Id }, JsonOpts);
+    }
+
+    [McpServerTool, Description(
+        "Finish a task: appends the summary to the description under a '## Result' heading and moves the task to " +
+        "the board's Done column. The assignee does not change.")]
+    public async Task<string> complete_task(
+        [Description("The board ID")] string boardId,
+        [Description("The task ID")] string taskId,
+        [Description("What was done and where the result is (markdown)")] string summary,
+        CancellationToken cancellationToken)
+    {
+        var board = (await boards.GetBoardsAsync()).FirstOrDefault(b => b.Id == boardId);
+        if (board is null) return """{"error":"Board not found"}""";
+        var task = await tasks.GetTaskAsync(boardId, taskId);
+        if (task is null) return """{"error":"Task not found"}""";
+
+        var done = BoardColumns.FindDone(board);
+        if (done is null) return """{"error":"The board has no Done column"}""";
+
+        task.Description = TaskPlacement.AppendSection(task.Description, "Result", summary);
+        await TaskPlacement.MoveAsync(boards, tasks, board, task, done.Id, task.AssignedAgentId);
+
+        return JsonSerializer.Serialize(new { taskId, groupId = done.Id }, JsonOpts);
     }
 
     [McpServerTool, Description(
@@ -301,27 +371,6 @@ public sealed class TaskTools(IBoardService boards, ITaskService tasks)
                 if (t is not null) result.Add(t);
             }
         return result;
-    }
-
-    // The single source of truth for "which cell (group, agent) a task visually sits in" is
-    // Board.CellOrders. Both a group move and a agent (re)assignment need to relocate the task's
-    // entry there — this keeps the two in sync instead of duplicating the removal/insertion logic.
-    private static void RelocateInCellOrders(Board board, string taskId, string groupId, string? agentId)
-    {
-        foreach (var cell in board.CellOrders.ToList())
-        {
-            if (cell.TaskIds.Remove(taskId) && cell.TaskIds.Count == 0)
-                board.CellOrders.Remove(cell);
-        }
-
-        var target = board.CellOrders.FirstOrDefault(c => c.GroupId == groupId && c.AgentId == agentId);
-        if (target is null)
-        {
-            target = new SwimlaneCellOrder { GroupId = groupId, AgentId = agentId };
-            board.CellOrders.Add(target);
-        }
-        if (!target.TaskIds.Contains(taskId))
-            target.TaskIds.Add(taskId);
     }
 
     private static DateTime ParseUtc(string value) => DateTime.Parse(

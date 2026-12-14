@@ -40,6 +40,8 @@ public static class BuiltInAgentSeeder
                 Description = description,
                 Personality = body,
                 Color = Colors.GetValueOrDefault(slug, "#4C6EF5"),
+                // The templates are AI roles; whether one actually runs is still up to the Racka page.
+                IsAiAgent = true,
             });
         }
     }

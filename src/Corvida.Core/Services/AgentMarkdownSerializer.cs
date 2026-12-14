@@ -41,6 +41,7 @@ public static class AgentMarkdownSerializer
                         case "description": agent.Description = value; break;
                         case "color": agent.Color = value; break;
                         case "avatar": agent.AvatarDataUri = value; break;
+                        case "ai": agent.IsAiAgent = string.Equals(value.Trim(), "true", System.StringComparison.OrdinalIgnoreCase); break;
                     }
                 }
             }
@@ -65,6 +66,8 @@ public static class AgentMarkdownSerializer
         sb.AppendLine($"color: {YamlScalar.Encode(agent.Color)}");
         if (agent.AvatarDataUri is not null)
             sb.AppendLine($"avatar: {YamlScalar.Encode(agent.AvatarDataUri)}");
+        if (agent.IsAiAgent)
+            sb.AppendLine("ai: true");
         sb.AppendLine("---");
         sb.AppendLine();
         sb.Append(agent.Personality);

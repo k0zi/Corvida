@@ -290,6 +290,53 @@
                             </StackPanel>
                         </rice:RiceCard>
 
+                        <!-- Racka: the tool that runs the AI agents of the Racka page, as a .NET global tool. -->
+                        <rice:RiceCard Padding="20" MaxWidth="600" HorizontalAlignment="Left">
+                            <StackPanel Spacing="16">
+
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="Racka" FontWeight="Medium" />
+                                    <TextBlock Text="Runs the AI agents of the Racka page: each one picks up the tasks assigned to it on the boards. Installed from nuget.org as a .NET global tool into ~/.dotnet/tools."
+                                               FontSize="12" Opacity="0.6" TextWrapping="Wrap" />
+                                </StackPanel>
+
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                    <materialIcons:MaterialIcon Grid.Column="0" Kind="RobotOutline" Width="18" Height="18" VerticalAlignment="Top" />
+                                    <SelectableTextBlock Grid.Column="1" Text="{Binding RackaStatusText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    <Button Grid.Column="2" Command="{Binding RefreshRackaStatusCommand}" Classes="Basic"
+                                            ToolTip.Tip="Refresh and check nuget.org for a newer version">
+                                        <materialIcons:MaterialIcon Kind="Refresh" Width="16" Height="16" />
+                                    </Button>
+                                </Grid>
+
+                                <!-- dotnet tool needs the SDK, which the self-contained package does not bring. -->
+                                <StackPanel Spacing="6" IsVisible="{Binding IsDotnetMissing}">
+                                    <TextBlock Text="Install the .NET 10 SDK with your package manager, then press Refresh:"
+                                               FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
+                                    <SelectableTextBlock FontFamily="monospace" FontSize="12" TextWrapping="Wrap"
+                                                         Text="sudo apt install dotnet-sdk-10.0    # Debian, Ubuntu&#10;sudo dnf install dotnet-sdk-10.0    # Fedora, RHEL&#10;sudo zypper install dotnet-sdk-10.0 # openSUSE" />
+                                </StackPanel>
+
+                                <ProgressBar IsIndeterminate="True" IsVisible="{Binding RackaBusy}" />
+
+                                <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8" IsVisible="{Binding !IsDotnetMissing}">
+                                    <Button Command="{Binding InstallRackaCommand}" Classes="accent">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <materialIcons:MaterialIcon Kind="Download" Width="16" Height="16" />
+                                            <TextBlock Text="{Binding RackaInstallLabel}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding UninstallRackaCommand}" Classes="Basic Danger" IsVisible="{Binding IsRackaInstalled}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <materialIcons:MaterialIcon Kind="Delete" Width="16" Height="16" />
+                                            <TextBlock Text="Uninstall" />
+                                        </StackPanel>
+                                    </Button>
+                                </WrapPanel>
+
+                            </StackPanel>
+                        </rice:RiceCard>
+
                         <rice:RiceCard Padding="20" MaxWidth="600" HorizontalAlignment="Left">
                             <StackPanel Spacing="16">
 

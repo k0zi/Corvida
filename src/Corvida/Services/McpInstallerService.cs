@@ -63,7 +63,7 @@ public class McpInstallerService : IMcpInstallerService
         var path = PathUtil.Expand(configPath);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
-        var (command, args) = ServerCommand(mcpProjectPath);
+        var (command, args) = ResolveServerCommand(mcpProjectPath);
 
         switch (target)
         {
@@ -121,7 +121,7 @@ public class McpInstallerService : IMcpInstallerService
     }
 
     // A project path means a source checkout run through the SDK; without one, the bundled server.
-    private (string Command, string[] Args) ServerCommand(string mcpProjectPath)
+    public (string Command, string[] Args) ResolveServerCommand(string? mcpProjectPath)
     {
         if (!string.IsNullOrWhiteSpace(mcpProjectPath))
             return ("dotnet", ["run", "-c", "Release", "--project", mcpProjectPath]);

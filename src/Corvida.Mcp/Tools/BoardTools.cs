@@ -142,6 +142,8 @@ public sealed class BoardTools(IBoardService boards, ITaskService tasks, IAgentS
         var board = all.FirstOrDefault(b => b.Id == boardId);
         if (board is null) return """{"error":"Board not found"}""";
 
+        if (ReservedAgents.IsHuman(agentId))
+            return """{"error":"The Human member belongs to every board already; there is nothing to add."}""";
         if (await agents.GetAgentAsync(agentId) is null) return """{"error":"Agent not found"}""";
 
         if (!board.AgentIds.Contains(agentId))
@@ -162,6 +164,8 @@ public sealed class BoardTools(IBoardService boards, ITaskService tasks, IAgentS
         var all = await boards.GetBoardsAsync();
         var board = all.FirstOrDefault(b => b.Id == boardId);
         if (board is null) return """{"error":"Board not found"}""";
+        if (ReservedAgents.IsHuman(agentId))
+            return """{"error":"The Human member belongs to every board and cannot be removed."}""";
 
         board.AgentIds.Remove(agentId);
         ScrubAgentFromBoard(board, agentId);

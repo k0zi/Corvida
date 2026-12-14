@@ -1,0 +1,105 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:rice="clr-namespace:KD.Avalonia.Rice.Controls;assembly=KD.Avalonia.Rice"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:Corvida.ViewModels"
+             xmlns:conv="using:Corvida.Converters"
+             xmlns:avc="using:Avalonia.Data.Converters"
+             mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="600"
+             x:Class="Corvida.Views.RackaAgentListView"
+             x:DataType="vm:RackaAgentListViewModel">
+
+    <DockPanel Margin="16">
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0 0 0 16">
+            <TextBlock Text="Racka" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <Button Command="{Binding StartAllCommand}" Classes="accent">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <materialIcons:MaterialIcon Kind="Play" Width="16" Height="16"/>
+                        <TextBlock Text="Start All"/>
+                    </StackPanel>
+                </Button>
+                <Button Command="{Binding StopAllCommand}" Classes="Basic">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <materialIcons:MaterialIcon Kind="Stop" Width="16" Height="16"/>
+                        <TextBlock Text="Stop All"/>
+                    </StackPanel>
+                </Button>
+                <Button Command="{Binding ReloadCommand}" Classes="Basic" ToolTip.Tip="Reload the AI agents">
+                    <materialIcons:MaterialIcon Kind="Refresh" Width="16" Height="16"/>
+                </Button>
+                <Button Command="{Binding OpenSettingsCommand}" Classes="Basic" ToolTip.Tip="Racka settings">
+                    <materialIcons:MaterialIcon Kind="Cog" Width="16" Height="16"/>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <rice:RiceCard DockPanel.Dock="Top" Margin="0 0 0 12" Padding="12" IsVisible="{Binding RackaMissing}">
+            <StackPanel Spacing="4">
+                <TextBlock Text="The racka command was not found." FontWeight="Medium"/>
+                <SelectableTextBlock Text="Install it on the Settings page, Install tab (Racka card) — or set its path in Racka settings (cog icon)." TextWrapping="Wrap" Opacity="0.8"/>
+            </StackPanel>
+        </rice:RiceCard>
+
+        <StackPanel DockPanel.Dock="Top" Margin="0 0 0 12" Spacing="4" IsVisible="{Binding !HasAgents}">
+            <TextBlock Text="No AI agents yet." FontWeight="Medium"/>
+            <TextBlock Text="Open an agent on the Agents page and switch on “AI agent”. It appears here, and once started it picks up the To Do tasks assigned to it on every board it belongs to."
+                       TextWrapping="Wrap" Opacity="0.7"/>
+        </StackPanel>
+
+        <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Cards}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RackaAgentCardViewModel">
+                        <rice:RiceCard Margin="0 0 0 10" Padding="16">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <Border Grid.Column="0" Width="40" Height="40" CornerRadius="20" ClipToBounds="True"
+                                        Background="{Binding ColorHex, Converter={x:Static conv:HexColorToBrushConverter.Instance}}"
+                                        Margin="0 0 12 0" VerticalAlignment="Center">
+                                    <Image Source="{Binding AvatarDataUri, Converter={x:Static conv:Base64ToBitmapConverter.Instance}}"
+                                           Stretch="UniformToFill"
+                                           IsVisible="{Binding AvatarDataUri, Converter={x:Static avc:ObjectConverters.IsNotNull}}"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="{Binding Name}" FontSize="18" FontWeight="Medium" VerticalAlignment="Center"/>
+                                        <Border CornerRadius="10" Padding="8 2" VerticalAlignment="Center"
+                                                Background="{Binding StateColor, Converter={x:Static conv:HexColorToBrushConverter.Instance}}">
+                                            <TextBlock Text="{Binding StateText}" Foreground="White" FontSize="12" FontWeight="Medium"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding Counters}" FontSize="12" Opacity="0.6" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Detail}" FontSize="12" TextWrapping="Wrap" Opacity="0.8"
+                                               IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                    <TextBlock Text="{Binding EngineText}" FontSize="11" Opacity="0.5"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <Button Command="{Binding StartCommand}" IsVisible="{Binding CanStart}" Classes="accent" ToolTip.Tip="Start">
+                                        <materialIcons:MaterialIcon Kind="Play" Width="16" Height="16"/>
+                                    </Button>
+                                    <Button Command="{Binding PauseCommand}" IsVisible="{Binding CanPause}" Classes="Basic" ToolTip.Tip="Pause: finish the current task, take no new one">
+                                        <materialIcons:MaterialIcon Kind="Pause" Width="16" Height="16"/>
+                                    </Button>
+                                    <Button Command="{Binding ResumeCommand}" IsVisible="{Binding CanResume}" Classes="accent" ToolTip.Tip="Resume">
+                                        <materialIcons:MaterialIcon Kind="PlayPause" Width="16" Height="16"/>
+                                    </Button>
+                                    <Button Command="{Binding StopCommand}" IsVisible="{Binding CanStop}" Classes="Basic Danger" ToolTip.Tip="Stop: cancel the current task and end the process">
+                                        <materialIcons:MaterialIcon Kind="Stop" Width="16" Height="16"/>
+                                    </Button>
+                                    <Button Command="{Binding ShowLogCommand}" Classes="Basic" ToolTip.Tip="Log">
+                                        <materialIcons:MaterialIcon Kind="TextBoxOutline" Width="16" Height="16"/>
+                                    </Button>
+                                    <Button Command="{Binding EditProfileCommand}" Classes="Basic" ToolTip.Tip="Run settings">
+                                        <materialIcons:MaterialIcon Kind="Tune" Width="16" Height="16"/>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </rice:RiceCard>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

@@ -42,7 +42,7 @@ public class StorageAwareAgentServiceTests : IDisposable
     {
         _settings.Settings.StorageMode = StorageMode.LocalFolder;
         var result = await _sut.GetAgentsAsync();
-        Assert.Empty(result);
+        Assert.Equal(ReservedAgents.HumanId, Assert.Single(result).Id);
         Assert.Empty(_handler.Requests);
     }
 

@@ -89,6 +89,9 @@
                                    IsVisible="{Binding AvatarDataUri, Converter={x:Static avc:ObjectConverters.IsNotNull}}"/>
                         </Border>
                         <TextBlock Text="{Binding DisplayName}" FontWeight="Medium" VerticalAlignment="Center"/>
+                        <materialIcons:MaterialIcon Kind="RobotOutline" Width="16" Height="16" Opacity="0.7"
+                                                    VerticalAlignment="Center" IsVisible="{Binding IsAiAgent}"
+                                                    ToolTip.Tip="AI agent – runs on the Racka page"/>
                     </StackPanel>
                 </TreeDataTemplate>
             </rice:RiceKanbanBoard.LaneTemplate>

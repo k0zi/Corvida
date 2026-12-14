@@ -20,6 +20,12 @@ public partial class AgentEditorViewModel : ViewModelBase
     [ObservableProperty] private string _personality = string.Empty;
     [ObservableProperty] private string _color = "#4C6EF5";
     [ObservableProperty] private string? _avatarDataUri;
+    [ObservableProperty] private bool _isAiAgent;
+    [ObservableProperty] private string? _errorMessage;
+
+    /// <summary>The built-in Human member: its name and kind are fixed.</summary>
+    public bool IsHuman => ReservedAgents.IsHuman(_agent.Id);
+    public bool CanEditIdentity => !IsHuman;
 
     public IReadOnlyList<string> ColorPalette { get; } = new[]
     {
@@ -40,17 +46,43 @@ public partial class AgentEditorViewModel : ViewModelBase
         Personality = agent.Personality;
         Color = agent.Color;
         AvatarDataUri = agent.AvatarDataUri;
+        IsAiAgent = agent.IsAiAgent;
     }
 
     [RelayCommand]
     private async Task Save()
     {
-        _agent.Name = Name.Trim();
-        _agent.Description = Description.Trim();
-        _agent.Personality = Personality;
-        _agent.Color = Color;
-        _agent.AvatarDataUri = AvatarDataUri;
-        await _agentService.SaveAgentAsync(_agent);
+        var edited = new Agent
+        {
+            Id = _agent.Id,
+            Name = Name.Trim(),
+            Description = Description.Trim(),
+            Personality = Personality,
+            Color = Color,
+            AvatarDataUri = AvatarDataUri,
+            IsAiAgent = IsAiAgent,
+        };
+
+        // Checked here too so the message appears before a round-trip; the services refuse it either way.
+        ErrorMessage = ReservedAgents.Validate(edited);
+        if (ErrorMessage is not null) return;
+
+        try
+        {
+            await _agentService.SaveAgentAsync(edited);
+        }
+        catch (InvalidOperationException ex)
+        {
+            ErrorMessage = ex.Message;
+            return;
+        }
+
+        _agent.Name = edited.Name;
+        _agent.Description = edited.Description;
+        _agent.Personality = edited.Personality;
+        _agent.Color = edited.Color;
+        _agent.AvatarDataUri = edited.AvatarDataUri;
+        _agent.IsAiAgent = edited.IsAiAgent;
         _onSaved(_agent);
     }
 

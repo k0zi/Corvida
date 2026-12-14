@@ -11,11 +11,13 @@ public sealed class AgentTools(IAgentService agents)
     private static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };
 
     [McpServerTool, Description(
-        "List all agents. Returns each agent's ID, name, description, and color.")]
+        "List all agents. Returns each agent's ID, name, description, color, and whether it is an AI agent " +
+        "(isAiAgent) or a person. The agent with ID 'human' is the built-in Human member: hand a task to it " +
+        "when a person has to answer, approve or do something.")]
     public async Task<string> list_agents(CancellationToken cancellationToken)
     {
         var all = await agents.GetAgentsAsync();
-        var result = all.Select(a => new { a.Id, a.Name, a.Description, a.Color });
+        var result = all.Select(a => new { a.Id, a.Name, a.Description, a.Color, a.IsAiAgent });
         return JsonSerializer.Serialize(result, JsonOpts);
     }
 
@@ -32,7 +34,8 @@ public sealed class AgentTools(IAgentService agents)
     }
 
     [McpServerTool, Description(
-        "Create a new agent. Optionally set their description, markdown personality, and accent color.")]
+        "Create a new agent. Optionally set their description, markdown personality, and accent color. " +
+        "The name 'Human' is reserved for the built-in Human member.")]
     public async Task<string> create_agent(
         [Description("The agent's display name")] string name,
         [Description("Optional short description of when to delegate to this agent")] string? description,
@@ -40,14 +43,21 @@ public sealed class AgentTools(IAgentService agents)
         [Description("Optional hex color, e.g. #4C6EF5")] string? color,
         CancellationToken cancellationToken)
     {
-        var agent = await agents.CreateAgentAsync(name);
-        if (description is not null) agent.Description = description;
-        if (personality is not null) agent.Personality = personality;
-        if (color is not null) agent.Color = color;
-        if (description is not null || personality is not null || color is not null)
-            await agents.SaveAgentAsync(agent);
+        try
+        {
+            var agent = await agents.CreateAgentAsync(name);
+            if (description is not null) agent.Description = description;
+            if (personality is not null) agent.Personality = personality;
+            if (color is not null) agent.Color = color;
+            if (description is not null || personality is not null || color is not null)
+                await agents.SaveAgentAsync(agent);
 
-        return JsonSerializer.Serialize(new { agent.Id, agent.Name, agent.Description, agent.Color }, JsonOpts);
+            return JsonSerializer.Serialize(new { agent.Id, agent.Name, agent.Description, agent.Color }, JsonOpts);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return JsonSerializer.Serialize(new { error = ex.Message }, JsonOpts);
+        }
     }
 
     [McpServerTool, Description(
@@ -58,7 +68,8 @@ public sealed class AgentTools(IAgentService agents)
         [Description("New short description of when to delegate to this agent, or null to keep existing")] string? description,
         [Description("New markdown personality, or null to keep existing")] string? personality,
         [Description("New hex color, or null to keep existing")] string? color,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [Description("True to have Racka run this agent autonomously (from the Corvida desktop app), false for a person; omit to keep existing")] bool? isAiAgent = null)
     {
         var agent = await agents.GetAgentAsync(agentId);
         if (agent is null) return """{"error":"Agent not found"}""";
@@ -67,8 +78,16 @@ public sealed class AgentTools(IAgentService agents)
         if (description is not null) agent.Description = description;
         if (personality is not null) agent.Personality = personality;
         if (color is not null) agent.Color = color;
+        if (isAiAgent is not null) agent.IsAiAgent = isAiAgent.Value;
 
-        await agents.SaveAgentAsync(agent);
+        try
+        {
+            await agents.SaveAgentAsync(agent);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return JsonSerializer.Serialize(new { error = ex.Message }, JsonOpts);
+        }
         return JsonSerializer.Serialize(agent, JsonOpts);
     }
 

@@ -3,6 +3,7 @@ using Corvida.Api.Auth;
 using Corvida.Api.Data;
 using Corvida.Api.Hubs;
 using Corvida.Models;
+using Corvida.Services;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
@@ -37,6 +38,9 @@ public static class AgentEndpoints
 
     static async Task<IResult> CreateAgent(CreateAgentRequest req, AppDbContext db, IHubContext<KanbanHub, IKanbanHubClient> hub)
     {
+        if (ReservedAgents.Validate(new Agent { Name = req.Name }) is { } error)
+            return Results.BadRequest(new { error });
+
         var entity = new AgentEntity
         {
             Id = $"{req.Name}-agt-{Guid.NewGuid().ToString("N")[..8]}",
@@ -62,6 +66,10 @@ public static class AgentEndpoints
     /// </remarks>
     static async Task<IResult> UpsertAgent(string id, Agent agent, AppDbContext db, IHubContext<KanbanHub, IKanbanHubClient> hub)
     {
+        agent.Id = id;
+        if (ReservedAgents.Validate(agent) is { } error)
+            return Results.BadRequest(new { error });
+
         var entity = await db.Agents.FirstOrDefaultAsync(a => a.Id == id);
 
         if (entity is null)
@@ -75,6 +83,7 @@ public static class AgentEndpoints
         entity.Personality = agent.Personality;
         entity.Color = agent.Color;
         entity.AvatarDataUri = agent.AvatarDataUri;
+        entity.IsAiAgent = agent.IsAiAgent;
 
         await db.SaveChangesAsync();
 
@@ -89,6 +98,9 @@ public static class AgentEndpoints
     // never actually fire in practice.
     static async Task<IResult> DeleteAgent(string id, AppDbContext db, IHubContext<KanbanHub, IKanbanHubClient> hub)
     {
+        if (ReservedAgents.IsHuman(id))
+            return Results.Conflict(new { error = $"The built-in {ReservedAgents.HumanName} member cannot be deleted." });
+
         var entity = await db.Agents.FirstOrDefaultAsync(a => a.Id == id);
         if (entity is null) return Results.NotFound();
 
@@ -148,6 +160,7 @@ public static class AgentEndpoints
         Personality = e.Personality,
         Color = e.Color,
         AvatarDataUri = e.AvatarDataUri,
+        IsAiAgent = e.IsAiAgent,
     };
 }
 

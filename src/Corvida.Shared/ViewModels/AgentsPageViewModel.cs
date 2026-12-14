@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Messaging;
+using Corvida.Messages;
 using Corvida.Models;
 using Corvida.Services;
 using Material.Icons;
@@ -62,6 +64,9 @@ public partial class AgentsPageViewModel : PageBase
             agent, _agentService,
             onSaved: savedAgent =>
             {
+                // Server mode echoes this through the realtime hub as well; local mode has no other signal,
+                // and the board lanes and the desktop's Racka page both follow agent changes.
+                WeakReferenceMessenger.Default.Send(new AgentChangedMessage(savedAgent));
                 _ = _listVm.LoadAsync();
                 GoBack();
             },

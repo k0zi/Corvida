@@ -45,6 +45,7 @@ public class HttpAgentService(IHttpClientFactory factory, ISettingsService setti
         try
         {
             var resp = await Client.PostAsJsonAsync($"{Base}/api/agents", new { Name = name });
+            await ThrowIfRefusedAsync(resp);
             resp.EnsureSuccessStatusCode();
             return (await resp.Content.ReadFromJsonAsync<Agent>())!;
         }
@@ -59,6 +60,7 @@ public class HttpAgentService(IHttpClientFactory factory, ISettingsService setti
         try
         {
             var resp = await Client.PutAsJsonAsync($"{Base}/api/agents/{agent.Id}", agent);
+            await ThrowIfRefusedAsync(resp);
             resp.EnsureSuccessStatusCode();
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
@@ -89,5 +91,17 @@ public class HttpAgentService(IHttpClientFactory factory, ISettingsService setti
         {
             throw HttpErrors.Translate(ex, Base);
         }
+    }
+
+    // 400 is the API refusing the agent itself (the reserved Human name); surface its reason the way the
+    // local service does, as an InvalidOperationException the UI shows.
+    private static async Task ThrowIfRefusedAsync(HttpResponseMessage resp)
+    {
+        if (resp.StatusCode is not (HttpStatusCode.BadRequest or HttpStatusCode.Conflict)) return;
+        Dictionary<string, string>? problem = null;
+        try { problem = await resp.Content.ReadFromJsonAsync<Dictionary<string, string>>(); }
+        catch (System.Text.Json.JsonException) { }
+        throw new InvalidOperationException(
+            problem is not null && problem.TryGetValue("error", out var msg) ? msg : "The server refused the agent.");
     }
 }

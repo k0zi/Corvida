@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:rice="clr-namespace:KD.Avalonia.Rice.Controls;assembly=KD.Avalonia.Rice"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:Corvida.ViewModels"
+             xmlns:conv="using:Corvida.Converters"
+             xmlns:avc="using:Avalonia.Data.Converters"
+             mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="600"
+             x:Class="Corvida.Views.RackaSettingsView"
+             x:DataType="vm:RackaSettingsViewModel">
+
+    <DockPanel Margin="16">
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0 0 0 20">
+            <Button Grid.Column="0" Command="{Binding GoBackCommand}" Classes="Basic" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <materialIcons:MaterialIcon Kind="ArrowLeft" Width="16" Height="16"/>
+                    <TextBlock Text="Back"/>
+                </StackPanel>
+            </Button>
+            <TextBlock Grid.Column="1" Text="Racka settings" FontSize="22" FontWeight="SemiBold"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Button Grid.Column="2" Command="{Binding SaveCommand}" Classes="accent" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <materialIcons:MaterialIcon Kind="ContentSave" Width="16" Height="16"/>
+                    <TextBlock Text="Save"/>
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <ScrollViewer>
+            <rice:RiceCard Padding="20">
+                <StackPanel Spacing="16" MaxWidth="760" HorizontalAlignment="Left">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="racka executable" FontWeight="Medium"/>
+                        <Grid ColumnDefinitions="*,8,Auto">
+                            <TextBox Text="{Binding RackaExecutable}" PlaceholderText="empty: racka on PATH or in ~/.dotnet/tools"/>
+                            <Button Grid.Column="2" Content="Browse…" Classes="Basic" Click="BrowseRacka_Click"/>
+                        </Grid>
+                        <TextBlock Text="{Binding ResolvedRacka, StringFormat='Found: {0}', TargetNullValue='Not found. Install it with: dotnet tool install -g Racka'}"
+                                   FontSize="11" Opacity="0.6" TextWrapping="Wrap"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Corvida.Mcp.csproj (source builds only)" FontWeight="Medium"/>
+                        <Grid ColumnDefinitions="*,8,Auto">
+                            <TextBox Text="{Binding McpProjectPath}" PlaceholderText="empty: the MCP server installed with Corvida"/>
+                            <Button Grid.Column="2" Content="Browse…" Classes="Basic" Click="BrowseMcpProject_Click"/>
+                        </Grid>
+                        <TextBlock Text="The agents reach the boards through the Corvida MCP server. A packaged Corvida ships it; a dotnet run build needs the project path."
+                                   FontSize="11" Opacity="0.6" TextWrapping="Wrap"/>
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="200,16,200">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Poll interval (seconds)" FontWeight="Medium"/>
+                            <NumericUpDown Value="{Binding PollIntervalSeconds}" Minimum="5" Maximum="3600" Increment="5" FormatString="0"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="6">
+                            <TextBlock Text="Task time limit (minutes)" FontWeight="Medium"/>
+                            <NumericUpDown Value="{Binding TaskTimeoutMinutes}" Minimum="1" Maximum="1440" Increment="15" FormatString="0"/>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="A sleeping agent wakes up immediately when a board changes; the poll interval is only a safety net. A task over the time limit is cancelled and handed to Human."
+                               FontSize="11" Opacity="0.6" TextWrapping="Wrap"/>
+
+                    <StackPanel Spacing="2">
+                        <SelectableTextBlock Text="{Binding AgentsFolder, StringFormat='Agent folders: {0}'}" FontSize="11" Opacity="0.6"/>
+                        <SelectableTextBlock Text="{Binding RuntimeFolder, StringFormat='Sockets: {0}'}" FontSize="11" Opacity="0.6"/>
+                    </StackPanel>
+                </StackPanel>
+            </rice:RiceCard>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

@@ -35,6 +35,10 @@
         <ScrollViewer>
             <rice:RiceCard Margin="0" Padding="20" HorizontalAlignment="Stretch">
                 <StackPanel Spacing="16">
+                    <TextBlock Text="{Binding ErrorMessage}" Foreground="#F03E3E" TextWrapping="Wrap"
+                               IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <TextBlock Text="The built-in Human member stands for a person: agents hand tasks here when someone has to answer, approve or act. Its name cannot change and it cannot be deleted."
+                               TextWrapping="Wrap" Opacity="0.7" IsVisible="{Binding IsHuman}"/>
                     <Grid ColumnDefinitions="Auto,16,*">
                         <StackPanel Grid.Column="0" Spacing="6" HorizontalAlignment="Center">
                             <TextBlock Text="Avatar" FontWeight="Medium"/>
@@ -50,7 +54,14 @@
                         <StackPanel Grid.Column="2" Spacing="16">
                             <StackPanel Spacing="6">
                                 <TextBlock Text="Name" FontWeight="Medium"/>
-                                <TextBox Text="{Binding Name}" PlaceholderText="Agent name"/>
+                                <TextBox Text="{Binding Name}" PlaceholderText="Agent name" IsEnabled="{Binding CanEditIdentity}"/>
+                            </StackPanel>
+
+                            <StackPanel Spacing="6" IsVisible="{Binding CanEditIdentity}">
+                                <ToggleSwitch IsChecked="{Binding IsAiAgent}"
+                                              OnContent="AI agent – runs on the Racka page"
+                                              OffContent="Person"/>
+                                <TextBlock Text="An AI agent is started by the desktop app's Racka page: it picks up the To Do tasks assigned to it, and finishes them, hands them to another member, or to Human." FontSize="11" Opacity="0.6" TextWrapping="Wrap"/>
                             </StackPanel>
 
                             <StackPanel Spacing="6">

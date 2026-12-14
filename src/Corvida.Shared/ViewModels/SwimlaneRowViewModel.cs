@@ -19,6 +19,7 @@ public partial class SwimlaneRowViewModel : ViewModelBase
     public string DisplayName => AgentId is null ? "Unassigned" : (Agent?.Name ?? "Unknown Agent");
     public string ColorHex => Agent?.Color ?? "#808080";
     public string? AvatarDataUri => Agent?.AvatarDataUri;
+    public bool IsAiAgent => Agent?.IsAiAgent == true;
 
     public ObservableCollection<SwimlaneCellViewModel> Cells { get; } = new();
 

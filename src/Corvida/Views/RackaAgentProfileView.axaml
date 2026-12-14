@@ -1,0 +1,117 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:rice="clr-namespace:KD.Avalonia.Rice.Controls;assembly=KD.Avalonia.Rice"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:Corvida.ViewModels"
+             xmlns:conv="using:Corvida.Converters"
+             xmlns:avc="using:Avalonia.Data.Converters"
+             mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="600"
+             x:Class="Corvida.Views.RackaAgentProfileView"
+             x:DataType="vm:RackaAgentProfileViewModel">
+
+    <DockPanel Margin="16">
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0 0 0 20">
+            <Button Grid.Column="0" Command="{Binding GoBackCommand}" Classes="Basic" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <materialIcons:MaterialIcon Kind="ArrowLeft" Width="16" Height="16"/>
+                    <TextBlock Text="Back"/>
+                </StackPanel>
+            </Button>
+            <TextBlock Grid.Column="1" Text="{Binding AgentName, StringFormat='Run settings – {0}'}" FontSize="22" FontWeight="SemiBold"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Button Grid.Column="2" Command="{Binding SaveCommand}" Classes="accent" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <materialIcons:MaterialIcon Kind="ContentSave" Width="16" Height="16"/>
+                    <TextBlock Text="Save"/>
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <ScrollViewer>
+            <rice:RiceCard Padding="20">
+                <StackPanel Spacing="16" MaxWidth="760" HorizontalAlignment="Left">
+                    <TextBlock Text="{Binding ErrorMessage}" Foreground="#F03E3E" TextWrapping="Wrap"
+                               IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <TextBlock Text="These settings belong to this computer. A running agent picks them up when it is restarted."
+                               TextWrapping="Wrap" Opacity="0.7"/>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Engine" FontWeight="Medium"/>
+                        <ComboBox ItemsSource="{Binding Engines}" SelectedItem="{Binding Engine}" MinWidth="220"/>
+                        <TextBlock Text="claude-code and codex run those CLIs (logged in on this computer); anthropic calls the Claude API; openai any compatible server, e.g. Ollama."
+                                   FontSize="11" Opacity="0.6" TextWrapping="Wrap"/>
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="*,16,200">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Model" FontWeight="Medium"/>
+                            <TextBox Text="{Binding Model}" PlaceholderText="the engine's default"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="6">
+                            <TextBlock Text="Effort" FontWeight="Medium"/>
+                            <ComboBox ItemsSource="{Binding Efforts}" SelectedItem="{Binding Effort}" HorizontalAlignment="Stretch"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Working folder" FontWeight="Medium"/>
+                        <Grid ColumnDefinitions="*,8,Auto">
+                            <TextBox Text="{Binding Workdir}"/>
+                            <Button Grid.Column="2" Content="Browse…" Classes="Basic" Click="BrowseWorkdir_Click"/>
+                        </Grid>
+                        <TextBlock Text="Where the agent works. Agents that hand tasks to each other should share it."
+                                   FontSize="11" Opacity="0.6" TextWrapping="Wrap"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="12" IsVisible="{Binding IsClaudeCode}">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Permission mode" FontWeight="Medium"/>
+                            <ComboBox ItemsSource="{Binding PermissionModes}" SelectedItem="{Binding PermissionMode}" MinWidth="220"/>
+                            <TextBlock Text="Nobody can answer a permission prompt: anything not allowed below is refused. bypassPermissions only on an isolated machine."
+                                       FontSize="11" Opacity="0.6" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Allowed tools" FontWeight="Medium"/>
+                            <TextBox Text="{Binding AllowedTools}" PlaceholderText="Read, Grep, Glob, Edit, Write, Bash(git diff:*)"/>
+                            <TextBlock Text="Comma separated. The Corvida MCP tools are always allowed." FontSize="11" Opacity="0.6"/>
+                        </StackPanel>
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Budget per task (USD)" FontWeight="Medium"/>
+                            <TextBox Text="{Binding MaxBudgetUsd}" PlaceholderText="no limit" MaxWidth="200" HorizontalAlignment="Left"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Spacing="6" IsVisible="{Binding IsCodex}">
+                        <TextBlock Text="Sandbox" FontWeight="Medium"/>
+                        <ComboBox ItemsSource="{Binding CodexSandboxes}" SelectedItem="{Binding CodexSandbox}" MinWidth="220"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="12" IsVisible="{Binding IsOpenAi}">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Server URL" FontWeight="Medium"/>
+                            <TextBox Text="{Binding OpenAiBaseUrl}" PlaceholderText="http://localhost:11434/v1 (Ollama); empty = api.openai.com"/>
+                        </StackPanel>
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="API key environment variable" FontWeight="Medium"/>
+                            <TextBox Text="{Binding OpenAiApiKeyEnv}" PlaceholderText="OPENAI_API_KEY"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Spacing="6" IsVisible="{Binding IsApiEngine}">
+                        <TextBlock Text="Tool rounds per task" FontWeight="Medium"/>
+                        <NumericUpDown Value="{Binding MaxIterations}" Minimum="1" Maximum="500" Increment="5" FormatString="0" MaxWidth="200" HorizontalAlignment="Left"/>
+                    </StackPanel>
+
+                    <ToggleSwitch IsChecked="{Binding AutoStart}" OnContent="Start with the app" OffContent="Start with the app"/>
+
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding RackaName, StringFormat='Racka name: {0}'}" FontSize="11" Opacity="0.6"/>
+                        <SelectableTextBlock Text="{Binding AgentFolder, StringFormat='Agent folder (memory, sessions): {0}'}" FontSize="11" Opacity="0.6"/>
+                    </StackPanel>
+                </StackPanel>
+            </rice:RiceCard>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

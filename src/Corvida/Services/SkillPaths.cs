@@ -19,6 +19,18 @@ public static class SkillPaths
             CopyDirectory(BundledSkillsRoot, UserSkillsRoot);
     }
 
+    /// <summary>
+    /// Copies one bundled skill into <see cref="UserSkillsRoot"/> when it is not there yet. <see cref="EnsureSeeded"/>
+    /// only seeds a missing folder, so a skill added in a later version reaches existing installs this way.
+    /// </summary>
+    public static void EnsureSkill(string skillId)
+    {
+        var target = Path.Combine(UserSkillsRoot, skillId);
+        var source = Path.Combine(BundledSkillsRoot, skillId);
+        if (!File.Exists(Path.Combine(target, "SKILL.md")) && Directory.Exists(source))
+            CopyDirectory(source, target);
+    }
+
     internal static void CopyDirectory(string sourceDir, string destDir)
     {
         Directory.CreateDirectory(destDir);

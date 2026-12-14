@@ -10,6 +10,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Messaging;
 using Corvida.Messages;
 using Corvida.Services;
+using Corvida.Services.Racka;
 using Corvida.ViewModels;
 using Corvida.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -61,6 +62,9 @@ public partial class App : Application
             services.AddSingleton<IMcpInstallerService, McpInstallerService>();
             services.AddSingleton<IServerInstallerService, PodmanServerInstaller>();
             services.AddSingleton<IRealtimeClient, SignalRRealtimeClient>();
+            services.AddSingleton<RackaProfileStore>();
+            services.AddSingleton<IRackaAgentManager, RackaAgentManager>();
+            services.AddSingleton<IRackaInstallerService, RackaInstallerService>();
 
             // Authentication. The token lives in memory only, so closing the app signs out.
             services.AddSingleton<ITokenStore, InMemoryTokenStore>();
@@ -77,6 +81,7 @@ public partial class App : Application
             // Pages
             services.AddTransient<PageBase, BoardsPageViewModel>();
             services.AddTransient<PageBase, PertPageViewModel>();
+            services.AddTransient<PageBase, RackaPageViewModel>();
             services.AddTransient<PageBase, AgentsPageViewModel>();
             services.AddTransient<PageBase, SkillsPageViewModel>();
             services.AddTransient<PageBase, ArchivedBoardsViewModel>();
@@ -93,6 +98,7 @@ public partial class App : Application
             SkillPaths.EnsureSeeded();
 
             var mainVm = Services.GetRequiredService<MainWindowViewModel>();
+            var racka = Services.GetRequiredService<IRackaAgentManager>();
             var boardsPage = mainVm.AllPages.OfType<BoardsPageViewModel>().First();
             var pertPage = mainVm.AllPages.OfType<PertPageViewModel>().First();
             var agentsPage = mainVm.AllPages.OfType<AgentsPageViewModel>().First();
@@ -105,6 +111,7 @@ public partial class App : Application
                 await settingsPage.RefreshAuthStateAsync();
                 await boardsPage.RefreshAsync();
                 await pertPage.RefreshAsync();
+                await racka.RefreshAgentsAsync();
             });
 
             // Turning the switch on or off from Settings changes what the whole shell should show,
@@ -133,6 +140,10 @@ public partial class App : Application
                 Dispatcher.UIThread.Post(() => WeakReferenceMessenger.Default.Send(new AgentChangedMessage(agent)));
             realtime.AgentDeleted += agentId =>
                 Dispatcher.UIThread.Post(() => WeakReferenceMessenger.Default.Send(new AgentDeletedMessage(agentId)));
+            // Racka agents follow agent edits from the realtime hub and from this app's own Agents page alike.
+            WeakReferenceMessenger.Default.Register<AgentChangedMessage>(racka, (_, _) => _ = racka.RefreshAgentsAsync());
+            WeakReferenceMessenger.Default.Register<AgentDeletedMessage>(racka, (_, _) => _ = racka.RefreshAgentsAsync());
+
             realtime.AuthStateChanged += required =>
                 Dispatcher.UIThread.Post(() => _ = mainVm.OnAuthStateChangedAsync(required));
 
@@ -156,10 +167,17 @@ public partial class App : Application
                 await settingsPage.RefreshAuthStateAsync();
                 await boardsPage.RefreshAsync();
                 await pertPage.RefreshAsync();
+
+                // Last: the agents read the boards through the same (now authenticated) services.
+                await racka.StartAutoStartAgentsAsync();
             }
 
             mainVm.SignedIn += StartAuthenticatedWorkAsync;
-            mainVm.SignedOutOfServer += () => realtime.StopAsync();
+            mainVm.SignedOutOfServer += async () =>
+            {
+                await racka.StopAllAsync();
+                await realtime.StopAsync();
+            };
 
             _ = Dispatcher.UIThread.InvokeAsync(async () =>
             {
@@ -169,7 +187,12 @@ public partial class App : Application
                 if (mainVm.IsSignedIn) await StartAuthenticatedWorkAsync();
             });
 
-            desktop.ShutdownRequested += (_, _) => { _ = realtime.StopAsync(); };
+            desktop.ShutdownRequested += (_, _) =>
+            {
+                _ = realtime.StopAsync();
+                // The agents are child processes of this app: they must not outlive it.
+                racka.Shutdown();
+            };
 
             desktop.MainWindow = new MainWindow
             {

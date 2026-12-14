@@ -1,0 +1,3 @@
+interface:
+  display_name: "Corvida Agent"
+  short_description: "Carry one assigned Corvida task to done, hand-off or Human"

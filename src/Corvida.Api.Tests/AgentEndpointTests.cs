@@ -242,6 +242,65 @@ public class AgentEndpointTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
     }
 
+    [Theory]
+    [InlineData("Human")]
+    [InlineData(" human ")]
+    public async Task CreateAgent_Returns400_ForTheReservedName(string name)
+    {
+        var response = await _client.PostAsJsonAsync("/api/agents", new { Name = name });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpsertAgent_Returns400_WhenRenamingAnAgentToHuman()
+    {
+        var created = await PostAgent("Ada");
+        created.Name = "HUMAN";
+
+        var response = await _client.PutAsJsonAsync($"/api/agents/{created.Id}", created);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpsertAgent_RefusesRenamingOrAiFlaggingTheHuman_ButKeepsItsOtherEdits()
+    {
+        var human = new Agent { Id = "human", Name = "Someone else" };
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.PutAsJsonAsync("/api/agents/human", human)).StatusCode);
+
+        human.Name = "Human";
+        human.IsAiAgent = true;
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.PutAsJsonAsync("/api/agents/human", human)).StatusCode);
+
+        human.IsAiAgent = false;
+        human.Description = "The product owner.";
+        Assert.Equal(HttpStatusCode.OK, (await _client.PutAsJsonAsync("/api/agents/human", human)).StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteAgent_Returns409_ForTheHuman()
+    {
+        await _client.PutAsJsonAsync("/api/agents/human", new Agent { Id = "human", Name = "Human" });
+
+        var response = await _client.DeleteAsync("/api/agents/human");
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync("/api/agents/human")).StatusCode);
+    }
+
+    [Fact]
+    public async Task UpsertAgent_PersistsIsAiAgent()
+    {
+        var created = await PostAgent("Ada");
+        Assert.False(created.IsAiAgent);
+        created.IsAiAgent = true;
+
+        await _client.PutAsJsonAsync($"/api/agents/{created.Id}", created);
+
+        var reloaded = await _client.GetFromJsonAsync<Agent>($"/api/agents/{created.Id}", JsonOpts);
+        Assert.True(reloaded!.IsAiAgent);
+    }
+
     private async Task<Agent> PostAgent(string name)
     {
         var response = await _client.PostAsJsonAsync("/api/agents", new { Name = name });

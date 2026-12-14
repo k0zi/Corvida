@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -25,8 +26,8 @@ public class AgentService : IAgentService
 
     public async Task<List<Agent>> GetAgentsAsync()
     {
+        await EnsureHumanAsync();
         var result = new List<Agent>();
-        if (!Directory.Exists(AgentsRoot)) return result;
 
         foreach (var file in Directory.GetFiles(AgentsRoot, "*.md"))
         {
@@ -39,6 +40,7 @@ public class AgentService : IAgentService
 
     public async Task<Agent?> GetAgentAsync(string agentId)
     {
+        if (ReservedAgents.IsHuman(agentId)) await EnsureHumanAsync();
         var path = AgentFile(agentId);
         if (!File.Exists(path)) return null;
 
@@ -48,6 +50,9 @@ public class AgentService : IAgentService
 
     public async Task<Agent> CreateAgentAsync(string name)
     {
+        if (ReservedAgents.Validate(new Agent { Name = name }) is { } error)
+            throw new InvalidOperationException(error);
+
         var agent = new Agent
         {
             Id = name + "-agt-" + System.Guid.NewGuid().ToString("N")[..8],
@@ -59,6 +64,9 @@ public class AgentService : IAgentService
 
     public async Task SaveAgentAsync(Agent agent)
     {
+        if (ReservedAgents.Validate(agent) is { } error)
+            throw new InvalidOperationException(error);
+
         Directory.CreateDirectory(AgentsRoot);
         await File.WriteAllTextAsync(AgentFile(agent.Id), AgentMarkdownSerializer.Serialize(agent));
     }
@@ -70,6 +78,9 @@ public class AgentService : IAgentService
     // Deletion is refused outright while any task is still assigned to the agent.
     public async Task DeleteAgentAsync(string agentId)
     {
+        if (ReservedAgents.IsHuman(agentId))
+            throw new InvalidOperationException($"The built-in {ReservedAgents.HumanName} member cannot be deleted.");
+
         var boards = await _boards.GetBoardsAsync();
 
         foreach (var board in boards)
@@ -110,5 +121,15 @@ public class AgentService : IAgentService
             if (boardChanged)
                 await _boards.SaveBoardAsync(board);
         }
+    }
+
+    // The Human is a real agent record so tasks can be assigned to it like to anyone else; it is written on first
+    // read rather than at install time, so data folders that predate it get one too.
+    private async Task EnsureHumanAsync()
+    {
+        var path = AgentFile(ReservedAgents.HumanId);
+        if (File.Exists(path)) return;
+        Directory.CreateDirectory(AgentsRoot);
+        await File.WriteAllTextAsync(path, AgentMarkdownSerializer.Serialize(ReservedAgents.CreateHuman()));
     }
 }

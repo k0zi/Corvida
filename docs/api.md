@@ -199,11 +199,21 @@ the ready-made `HttpBoardService` / `HttpTaskService` / `HttpAgentService` clien
   "Description": "Implements tasks",
   "Personality": "Markdown: the agent's system prompt",
   "Color": "#4C6EF5",
-  "AvatarDataUri": null
+  "AvatarDataUri": null,
+  "IsAiAgent": true
 }
 ```
 
 Agents exist independently of the boards. A board refers to them through `AgentIds`, a task through `AssignedAgentId`.
+
+`IsAiAgent` marks a member that the Corvida desktop app runs as an autonomous Racka agent: it picks up the
+`To-Do` tasks assigned to it and moves them on. The flag is all the API stores; how the agent runs (engine,
+model, working folder) is configured on the desktop that runs it.
+
+**The Human.** The agent with ID `human`, named `Human`, stands for a person: agents hand it the tasks a person
+has to answer, approve or do. It is created by the database migration and belongs to every board without being
+listed in `AgentIds`. It cannot be deleted, renamed or marked as an AI agent, and no other agent may be called
+`Human` (case and surrounding spaces ignored).
 
 ## Endpoints
 
@@ -241,9 +251,9 @@ have just read: a `PUT` to a board that does not exist fails with `500`.
 |---|---|---|
 | `GET /api/agents` | User | All agents. |
 | `GET /api/agents/{id}` | User | One agent. |
-| `POST /api/agents` | User | Body `{"Name": "Ada"}`. `201` with the agent and its generated ID. |
-| `PUT /api/agents/{id}` | User | Creates or replaces the agent at that ID. |
-| `DELETE /api/agents/{id}` | User | `409` while any task is assigned to it. Otherwise it also removes the agent from every board's `AgentIds` and moves its `CellOrders` cells to Unassigned. `204`. |
+| `POST /api/agents` | User | Body `{"Name": "Ada"}`. `201` with the agent and its generated ID. `400` with `{"error": …}` for an empty name or `Human`. |
+| `PUT /api/agents/{id}` | User | Creates or replaces the agent at that ID. `400` with `{"error": …}` for an empty name, a name `Human` on any other ID, or a renamed or AI-flagged Human. |
+| `DELETE /api/agents/{id}` | User | `409` for the Human, and while any task is assigned to it. Otherwise it also removes the agent from every board's `AgentIds` and moves its `CellOrders` cells to Unassigned. `204`. |
 
 ### Authentication and users
 
